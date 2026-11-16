@@ -16,6 +16,9 @@ export type DistributionBatch = Readonly<{
   actualAmountPerUnitMinorUnits: number | null;
   totalDistributionMinorUnits: number | null;
   totalActualReturnMinorUnits: number;
+  profitDeductionPercent?: number | null;
+  totalGrossReturnMinorUnits?: number;
+  totalProfitDeductionMinorUnits?: number;
   ownershipCount: number;
   rolloverCompoundsReturns: boolean;
   adminNote: string;
@@ -32,6 +35,8 @@ export type DistributionBatchDetail = Readonly<{
       cycleNumber: number;
       principalBeforeMinorUnits: number;
       returnMinorUnits: number;
+      grossReturnMinorUnits?: number;
+      profitDeductionMinorUnits?: number;
       principalAfterMinorUnits: number;
       rolledOver: boolean;
       manuallySet?: boolean;

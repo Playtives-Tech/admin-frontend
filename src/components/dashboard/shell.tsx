@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useRequireAuth } from '@/hooks/use-require-auth';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DashboardSidebar } from './sidebar';
-import { navItems } from './nav-items';
+import { canAccessNavItem, navItems } from './nav-items';
 import { cn } from '@/lib/utils';
 
 function MobileNavLink({ href, label, icon: Icon }: (typeof navItems)[number]): React.JSX.Element {
@@ -41,6 +41,7 @@ export function DashboardShell({
 }: DashboardShellProps): React.JSX.Element | null {
   const { ready } = useRequireAuth();
   const { user } = useAuth();
+  const pathname = usePathname();
 
   if (!ready) {
     return (
@@ -50,7 +51,8 @@ export function DashboardShell({
     );
   }
 
-  const isSuperAdmin = user?.roles.includes('SUPER_ADMIN') ?? false;
+  const currentItem = navItems.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const permitted = currentItem ? canAccessNavItem(currentItem, user) : (user?.roles.includes('SUPER_ADMIN') ?? false);
 
   return (
     <div className="app-background min-h-dvh">
@@ -66,12 +68,12 @@ export function DashboardShell({
         </header>
 
         {/* Page content */}
-        <main className="px-5 py-8 pb-24 lg:px-10 lg:pb-8">{children}</main>
+        <main className="px-5 py-8 pb-24 lg:px-10 lg:pb-8">{permitted ? children : <p role="alert">You do not have access to this section.</p>}</main>
       </div>
 
       {/* Mobile bottom nav */}
       <nav className="app-surface fixed inset-x-0 bottom-0 z-20 flex h-[4.75rem] items-center justify-around border-t px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden">
-        {navItems.filter((item) => !item.superAdminOnly || isSuperAdmin).map((item) => (
+        {navItems.filter((item) => canAccessNavItem(item, user)).map((item) => (
           <MobileNavLink key={item.href} {...item} />
         ))}
       </nav>

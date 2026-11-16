@@ -199,7 +199,7 @@ function DistributionDrawer({
   );
   const [manualReturns, setManualReturns] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      detail.allocations.map((item) => [item._id, String(item.returnMinorUnits / 100)]),
+      detail.allocations.map((item) => [item._id, String((item.grossReturnMinorUnits ?? item.returnMinorUnits) / 100)]),
     ),
   );
   const [note, setNote] = useState(detail.batch.adminNote ?? '');
@@ -207,7 +207,7 @@ function DistributionDrawer({
   useEffect(() => {
     setManualReturns(
       Object.fromEntries(
-        detail.allocations.map((item) => [item._id, String(item.returnMinorUnits / 100)]),
+        detail.allocations.map((item) => [item._id, String((item.grossReturnMinorUnits ?? item.returnMinorUnits) / 100)]),
       ),
     );
   }, [detail]);
@@ -231,7 +231,7 @@ function DistributionDrawer({
     if (
       status === 'APPROVED' &&
       !window.confirm(
-        `Approve ${money(detail.batch.totalActualReturnMinorUnits)} across ${detail.allocations.length} members using their selected profit treatment?`,
+        `Approve gross profit ${money(detail.batch.totalGrossReturnMinorUnits ?? detail.batch.totalActualReturnMinorUnits)}, deduction ${money(detail.batch.totalProfitDeductionMinorUnits ?? 0)} (${detail.batch.profitDeductionPercent ?? 0}%), and net member profit ${money(detail.batch.totalActualReturnMinorUnits)} across ${detail.allocations.length} members?`,
       )
     )
       return;
@@ -266,7 +266,7 @@ function DistributionDrawer({
         allocations,
       );
       notify.success(
-        'Custom member returns saved. These are now the amounts that will be credited.',
+        'Gross member returns saved. Review deductions and net amounts before approval.',
       );
       updateDetail(updated);
     } catch (error) {
@@ -349,10 +349,10 @@ function DistributionDrawer({
             <div className="border-b p-5">
               <h3 className="font-sans text-lg font-semibold">Member allocation preview</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Use the calculator above for a quick estimate, or enter the exact amount each member
-                should receive below. A member-specific rate replaces the batch rate when calculating
-                percentage-based returns; manually saved amounts remain final. Review each amount before approval.
+                Enter gross realised profit before the opportunity deduction. A member-specific rate
+                replaces the batch rate for percentage calculations. Review each deduction and net amount before approval.
               </p>
+              {detail.batch.status !== 'AWAITING_AMOUNT' && <p className="mt-2 text-sm font-semibold text-brand">Gross {money(detail.batch.totalGrossReturnMinorUnits ?? detail.batch.totalActualReturnMinorUnits)} − deduction {money(detail.batch.totalProfitDeductionMinorUnits ?? 0)} ({detail.batch.profitDeductionPercent ?? 0}%) = net member profit {money(detail.batch.totalActualReturnMinorUnits)}</p>}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -363,7 +363,9 @@ function DistributionDrawer({
                       'Units',
                       'Opening capital',
                       'Member rate',
-                      'Actual return',
+                      'Gross return',
+                      'Deduction',
+                      'Net profit',
                       'Profit treatment',
                       'Closing capital',
                     ].map((label) => (
@@ -409,9 +411,11 @@ function DistributionDrawer({
                               className="w-32 rounded-lg border bg-background px-2 py-1.5 text-sm text-foreground"
                             />
                           ) : (
-                            money(item.returnMinorUnits)
+                            money(item.grossReturnMinorUnits ?? item.returnMinorUnits)
                           )}
                         </td>
+                        <td className="px-4 py-3 text-sm">{money(item.profitDeductionMinorUnits ?? 0)}</td>
+                        <td className="px-4 py-3 text-sm font-semibold text-brand">{money(item.returnMinorUnits)}</td>
                         <td className="px-4 py-3 text-xs font-semibold">
                           {compounds ? 'Roll into contribution' : 'Pay to wallet'}
                         </td>
@@ -427,7 +431,7 @@ function DistributionDrawer({
             {editable && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
                 <p className="text-xs text-muted-foreground">
-                  Enter the exact credited amount for every member, then save the manual returns.
+                  Enter each member’s gross profit; the deduction is applied before wallet credit or rollover.
                 </p>
                 <button
                   disabled={busy}

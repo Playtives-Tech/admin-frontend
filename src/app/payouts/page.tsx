@@ -23,6 +23,7 @@ import {
   type UpcomingPayout,
 } from '@/lib/services/payout-service';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { ActionPending } from '@/components/ui/action-pending';
 import { defaultAdminDateRange, type AdminDateRange } from '@/lib/date-range';
 import { MonthlyDistributionPanel } from '@/components/payouts/monthly-distribution-panel';
 
@@ -51,6 +52,7 @@ export default function PayoutsPage(): React.JSX.Element {
   const [detail, setDetail] = useState<PayoutDetail>();
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reviewAction, setReviewAction] = useState<'APPROVED' | 'REJECTED' | null>(null);
   const [note, setNote] = useState('');
   const [range, setRange] = useState<AdminDateRange>(defaultAdminDateRange);
   const [processingDue, setProcessingDue] = useState(false);
@@ -102,6 +104,7 @@ export default function PayoutsPage(): React.JSX.Element {
     )
       return;
     setBusy(true);
+    setReviewAction(action);
     try {
       await payoutService.review(detail.payout, action, note);
       setDetail(undefined);
@@ -113,6 +116,7 @@ export default function PayoutsPage(): React.JSX.Element {
       notify.error(error instanceof Error ? error.message : 'Payout review failed');
     } finally {
       setBusy(false);
+      setReviewAction(null);
     }
   };
   const pending = items.filter((item) => item.status === 'PENDING' || item.status === 'PROCESSING');
@@ -368,6 +372,7 @@ export default function PayoutsPage(): React.JSX.Element {
           note={note}
           setNote={setNote}
           busy={busy}
+          reviewAction={reviewAction}
           close={() => setDetail(undefined)}
           updateDetail={setDetail}
           review={review}
@@ -384,6 +389,7 @@ function ReviewPanel({
   note,
   setNote,
   busy,
+  reviewAction,
   close,
   updateDetail,
   review,
@@ -394,6 +400,7 @@ function ReviewPanel({
   note: string;
   setNote: (value: string) => void;
   busy: boolean;
+  reviewAction: 'APPROVED' | 'REJECTED' | null;
   close: () => void;
   updateDetail: (detail: PayoutDetail | undefined) => void;
   review: (action: 'APPROVED' | 'REJECTED') => Promise<void>;
@@ -596,14 +603,14 @@ function ReviewPanel({
                   onClick={() => void review('REJECTED')}
                   className="h-11 rounded-xl border font-semibold text-red-500 disabled:opacity-50"
                 >
-                  Reject payout
+                  {reviewAction === 'REJECTED' ? <ActionPending label="Rejecting…" /> : 'Reject payout'}
                 </button>
                 <button
                   disabled={busy || !(payout.preparedBy ?? payout.reviewedBy) || (payout.preparedBy ?? payout.reviewedBy) === actorId}
                   onClick={() => void review('APPROVED')}
                   className="h-11 rounded-xl bg-brand font-semibold text-brand-foreground disabled:opacity-50"
                 >
-                  Approve and return principal
+                  {reviewAction === 'APPROVED' ? <ActionPending label="Approving payout…" /> : 'Approve and return principal'}
                 </button>
               </div> : <p className="mt-4 text-sm text-muted-foreground">A super administrator reviews prepared payouts.</p>}
               {isSuperAdmin && (!(payout.preparedBy ?? payout.reviewedBy) || (payout.preparedBy ?? payout.reviewedBy) === actorId) ? <p className="mt-2 text-xs text-muted-foreground">A different administrator must save the payout amount before approval.</p> : null}

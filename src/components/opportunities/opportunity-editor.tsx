@@ -47,6 +47,7 @@ type FormState = {
   capitalExitDescription: string;
   projectionDisclaimer: string;
   returnRate: string;
+  profitDeductionPercent: string;
   returnSchedule: ReturnSchedule;
   rolloverAllowed: boolean;
   rolloverCompoundsReturns: boolean;
@@ -119,6 +120,7 @@ const emptyForm: FormState = {
   projectionDisclaimer:
     'Projected distribution figures are provided for planning only and are not guaranteed.',
   returnRate: '',
+  profitDeductionPercent: '0',
   returnSchedule: 'MONTHLY',
   rolloverAllowed: false,
   rolloverCompoundsReturns: false,
@@ -214,6 +216,7 @@ function toForm(opportunity: Opportunity): FormState {
       opportunity.projectionDisclaimer ??
       'Projected distribution figures are provided for planning only and are not guaranteed.',
     returnRate: String(opportunity.projectedReturnRatePercent),
+    profitDeductionPercent: String(opportunity.profitDeductionPercent ?? 0),
     returnSchedule: opportunity.returnSchedule ?? 'MONTHLY',
     rolloverAllowed: opportunity.rolloverAllowed ?? false,
     rolloverCompoundsReturns: opportunity.rolloverCompoundsReturns ?? false,
@@ -438,6 +441,7 @@ export function OpportunityEditor({
     capitalExitDescription: form.capitalExitDescription.trim() || undefined,
     projectionDisclaimer: form.projectionDisclaimer.trim() || undefined,
     projectedReturnRatePercent: numberOrUndefined(form.returnRate),
+    profitDeductionPercent: Number(form.profitDeductionPercent),
     returnSchedule: form.returnSchedule,
     rolloverAllowed: form.rolloverAllowed,
     rolloverCompoundsReturns: false,
@@ -485,6 +489,13 @@ export function OpportunityEditor({
   async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED') {
     if (!form.title.trim() || !form.category.trim() || !form.summary.trim())
       return notify.error('Title, category and summary are required.');
+    if (
+      !form.profitDeductionPercent.trim() ||
+      !Number.isFinite(Number(form.profitDeductionPercent)) ||
+      Number(form.profitDeductionPercent) < 0 ||
+      Number(form.profitDeductionPercent) > 100
+    )
+      return notify.error('Enter a member profit deduction between 0% and 100%.');
     if (
       form.interestModeEnabled &&
       form.interestQuestions.some(
@@ -972,6 +983,17 @@ export function OpportunityEditor({
                   />
                 </Field>
               )}
+              <Field label="Member profit deduction (%)" hint="Admin only. Applied to each member’s gross realised profit when a distribution is prepared. Existing approved payouts do not change.">
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  className={inputClass}
+                  value={form.profitDeductionPercent}
+                  onChange={(event) => set('profitDeductionPercent', event.target.value)}
+                />
+              </Field>
               <Field label="Return schedule">
                 <select
                   className={inputClass}

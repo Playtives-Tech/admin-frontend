@@ -47,6 +47,13 @@ export const navItems: NavItem[] = [
   // { href: '/activity', label: 'Wallet Activity', icon: ScrollText },
 ];
 
+export function canAccessNavItem(item: NavItem, user: { roles: string[]; adminSections: string[] | null } | null): boolean {
+  if (!user) return false;
+  if (user.roles.includes('SUPER_ADMIN')) return true;
+  if (item.superAdminOnly) return false;
+  return user.adminSections === null || user.adminSections.includes(item.href.slice(1));
+}
+
 export const navGroups: ReadonlyArray<{ label: string; items: NavItem[] }> = [
   {
     label: 'Member management',

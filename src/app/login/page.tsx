@@ -6,6 +6,8 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { ApiError } from '@/lib/api';
 import { loginAdmin } from '@/lib/services/auth-service';
 import { cn } from '@/lib/utils';
+import { decodeToken } from '@/lib/auth';
+import { navItems } from '@/components/dashboard/nav-items';
 
 export default function LoginPage(): React.JSX.Element {
   const { login } = useAuth();
@@ -27,7 +29,10 @@ export default function LoginPage(): React.JSX.Element {
       const response = await loginAdmin(email.trim().toLowerCase(), password);
       if (!response.user.roles.some((role) => role === 'ADMIN' || role === 'SUPER_ADMIN')) throw new Error('Admin access is required');
       login(response.accessToken);
-      router.replace('/overview');
+      const payload = decodeToken(response.accessToken);
+      const sections = Array.isArray(payload?.adminSections) ? payload.adminSections : null;
+      const firstSection = sections ? navItems.find((item) => sections.includes(item.href.slice(1)))?.href : null;
+      router.replace(firstSection ?? '/overview');
     } catch (err: unknown) {
       const message =
         err instanceof ApiError || err instanceof Error
