@@ -1,4 +1,5 @@
 'use client';
+
 /* eslint-disable @next/next/no-img-element -- External admin-upload preview URLs are intentionally rendered without Next image optimization. */
 
 import { ArrowLeft, ImagePlus, PanelRight, Save, Send } from 'lucide-react';
@@ -7,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ActionPending } from '@/components/ui/action-pending';
 import { useAuth } from '@/components/providers/auth-provider';
 import { blogAdminService, type BlogPayload, type BlogPost } from '@/lib/services/blog-service';
 import { BlogArticlePreview } from './blog-article-preview';
@@ -223,7 +225,7 @@ export function BlogEditor({ id }: Readonly<{ id?: string }>): React.JSX.Element
               className="rounded-xl border px-4 py-2 text-sm font-semibold"
             >
               <Save className="mr-2 inline size-4" />
-              Save draft
+              {saving ? <ActionPending label="Saving draft…" /> : 'Save draft'}
             </button>
             <button
               disabled={saving}
@@ -231,7 +233,7 @@ export function BlogEditor({ id }: Readonly<{ id?: string }>): React.JSX.Element
               className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground"
             >
               <Send className="mr-2 inline size-4" />
-              Publish
+              {saving ? <ActionPending label="Publishing…" /> : 'Publish'}
             </button>
           </div>
         </div>

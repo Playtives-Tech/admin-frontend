@@ -7,6 +7,7 @@ interface AdminUser {
   sub: string;
   email: string;
   roles: string[];
+  adminSections: string[] | null;
 }
 
 interface AuthContextValue {
@@ -36,7 +37,8 @@ function parseToken(token: string | null): AdminUser | null {
     clearToken();
     return null;
   }
-  return { sub: payload.sub, email: payload.email, roles: payload.roles };
+  return { sub: payload.sub, email: payload.email, roles: payload.roles,
+    adminSections: Array.isArray(payload.adminSections) ? payload.adminSections.filter((section): section is string => typeof section === 'string') : null };
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }): React.JSX.Element {

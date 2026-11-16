@@ -18,6 +18,7 @@ import {
   reviewWithdrawalRequest,
 } from '@/lib/services/member-operations-service';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { ActionPending } from '@/components/ui/action-pending';
 import { defaultAdminDateRange, type AdminDateRange } from '@/lib/date-range';
 
 interface WithdrawalRequest {
@@ -46,6 +47,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
   const [paymentReference, setPaymentReference] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [isReviewing, setIsReviewing] = useState(false);
+  const [reviewAction, setReviewAction] = useState<'Completed' | 'Failed' | null>(null);
   const [range, setRange] = useState<AdminDateRange>(defaultAdminDateRange);
 
   const filteredWithdrawals = withdrawals.filter(
@@ -105,7 +107,9 @@ export default function WithdrawalsPage(): React.JSX.Element {
       notify.error('Enter the bank payment reference before completing this withdrawal');
       return;
     }
+    if (isReviewing) return;
     setIsReviewing(true);
+    setReviewAction(action);
     try {
       await reviewWithdrawalRequest(id, action === 'Completed' ? 'completed' : 'rejected', {
         paymentReference: paymentReference.trim() || undefined,
@@ -122,6 +126,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
       notify.error(error instanceof Error ? error.message : 'Withdrawal review failed');
     } finally {
       setIsReviewing(false);
+      setReviewAction(null);
     }
   };
 
@@ -271,6 +276,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
                 <p className="text-xs text-muted-foreground">Request ID: {selectedWithdrawal.id}</p>
               </div>
               <button
+                disabled={isReviewing}
                 onClick={() => setSelectedWithdrawal(null)}
                 className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
@@ -357,6 +363,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
                     <label className="grid gap-2 text-sm font-semibold">
                       Payment reference (required for completion)
                       <input
+                        disabled={isReviewing}
                         value={paymentReference}
                         onChange={(event) => setPaymentReference(event.target.value)}
                         maxLength={120}
@@ -367,6 +374,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
                     <label className="grid gap-2 text-sm font-semibold">
                       Decision note
                       <textarea
+                        disabled={isReviewing}
                         value={reviewNote}
                         onChange={(event) => setReviewNote(event.target.value)}
                         maxLength={500}
@@ -383,6 +391,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
             {/* Actions Footer */}
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-muted/20 px-5 py-3">
               <button
+                disabled={isReviewing}
                 onClick={() => setSelectedWithdrawal(null)}
                 className="rounded-xl border bg-background px-4 py-2.5 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
@@ -395,14 +404,14 @@ export default function WithdrawalsPage(): React.JSX.Element {
                     onClick={() => handleAction(selectedWithdrawal.id, 'Failed')}
                     className="flex items-center gap-1.5 rounded-xl border bg-background px-4 py-2.5 text-sm font-semibold text-red-500 transition hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                   >
-                    Reject Request
+                    {reviewAction === 'Failed' ? <ActionPending label="Rejecting…" /> : 'Reject Request'}
                   </button>
                   <button
                     disabled={isReviewing}
                     onClick={() => handleAction(selectedWithdrawal.id, 'Completed')}
                     className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
-                    <MdCheckCircle className="size-4" /> Confirm Payment & Complete
+                    {reviewAction === 'Completed' ? <ActionPending label="Completing withdrawal…" /> : <><MdCheckCircle className="size-4" /> Confirm Payment & Complete</>}
                   </button>
                 </>
               )}

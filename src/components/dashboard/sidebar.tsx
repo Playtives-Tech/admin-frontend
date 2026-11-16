@@ -6,7 +6,7 @@ import { ChevronDown, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { navGroups, navItems } from './nav-items';
+import { canAccessNavItem, navGroups, navItems } from './nav-items';
 import { cn } from '@/lib/utils';
 
 function NavLink({ href, label, icon: Icon }: (typeof navItems)[number]): React.JSX.Element {
@@ -86,7 +86,7 @@ export function DashboardSidebar(): React.JSX.Element {
               <ChevronDown className="size-4 transition-transform group-open/nav:rotate-180" />
             </summary>
             <div className="mt-1 grid gap-0.5 pl-1">
-              {group.items.filter((item) => !item.superAdminOnly || isSuperAdmin).map((item) => (
+              {group.items.filter((item) => canAccessNavItem(item, user)).map((item) => (
                 <NavLink key={item.href} {...item} />
               ))}
             </div>

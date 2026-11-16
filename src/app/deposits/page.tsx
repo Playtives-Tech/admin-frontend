@@ -24,6 +24,7 @@ import {
   type SettledPaystackDeposit,
 } from '@/lib/services/member-operations-service';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
+import { ActionPending } from '@/components/ui/action-pending';
 import { defaultAdminDateRange, type AdminDateRange } from '@/lib/date-range';
 
 const money = (value: number) =>
@@ -41,6 +42,7 @@ export default function DepositsPage(): React.JSX.Element {
   const [adminAdded, setAdminAdded] = useState<AdminAddedDeposit[]>([]);
   const [selected, setSelected] = useState<AdminDepositRequest | null>(null);
   const [reviewing, setReviewing] = useState<boolean>(false);
+  const [reviewAction, setReviewAction] = useState<'approved' | 'rejected' | null>(null);
   const [receiptLoading, setReceiptLoading] = useState<boolean>(true);
   const [range, setRange] = useState<AdminDateRange>(defaultAdminDateRange);
 
@@ -61,6 +63,7 @@ export default function DepositsPage(): React.JSX.Element {
   const review = async (status: 'approved' | 'rejected') => {
     if (!selected) return;
     setReviewing(true);
+    setReviewAction(status);
     try {
       const updated = await reviewDepositRequest(selected._id, status);
       setItems((current) => current.map((item) => (item._id === updated._id ? updated : item)));
@@ -72,6 +75,7 @@ export default function DepositsPage(): React.JSX.Element {
       notify.error(error instanceof Error ? error.message : 'Could not review deposit');
     } finally {
       setReviewing(false);
+      setReviewAction(null);
     }
   };
   const changeCreditClassification = async (item: AdminAddedDeposit) => {
@@ -325,6 +329,7 @@ export default function DepositsPage(): React.JSX.Element {
           receiptLoading={receiptLoading}
           setReceiptLoading={setReceiptLoading}
           reviewing={reviewing}
+          reviewAction={reviewAction}
           close={() => setSelected(null)}
           review={review}
           canReview={isSuperAdmin}
@@ -339,6 +344,7 @@ function DepositReviewModal({
   receiptLoading,
   setReceiptLoading,
   reviewing,
+  reviewAction,
   close,
   review,
   canReview,
@@ -347,6 +353,7 @@ function DepositReviewModal({
   receiptLoading: boolean;
   setReceiptLoading: (value: boolean) => void;
   reviewing: boolean;
+  reviewAction: 'approved' | 'rejected' | null;
   close: () => void;
   review: (status: 'approved' | 'rejected') => Promise<void>;
   canReview: boolean;
@@ -434,15 +441,14 @@ function DepositReviewModal({
                 onClick={() => void review('rejected')}
                 className="h-9 rounded-lg border border-red-500/30 px-3 text-xs font-semibold text-red-600 disabled:opacity-50"
               >
-                Reject
+                {reviewAction === 'rejected' ? <ActionPending label="Rejecting…" /> : 'Reject'}
               </button>
               <button
                 disabled={reviewing}
                 onClick={() => void review('approved')}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-brand-foreground disabled:opacity-50"
               >
-                <MdCheckCircle className="size-4" />
-                {reviewing ? 'Reviewing…' : 'Approve & credit'}
+                {reviewAction === 'approved' ? <ActionPending label="Approving…" /> : <><MdCheckCircle className="size-4" />Approve & credit</>}
               </button>
             </>
           ) : null}

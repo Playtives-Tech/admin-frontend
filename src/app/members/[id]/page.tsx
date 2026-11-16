@@ -88,6 +88,8 @@ function monthlyAssignmentSchedule(opportunity: Opportunity | null) {
 
 const scheduleDate = (value: Date) =>
   new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeZone: 'Africa/Lagos' }).format(value);
+const HISTORY_PAGE_SIZE = 10;
+const OWNERSHIP_PAGE_SIZE = 8;
 
 export default function MemberDetailPage(): React.JSX.Element {
   const { user } = useAuth();
@@ -100,6 +102,9 @@ export default function MemberDetailPage(): React.JSX.Element {
   const [historyFilter, setHistoryFilter] = useState<
     'ALL' | MemberTransactionHistoryItem['category']
   >('ALL');
+  const [historyPage, setHistoryPage] = useState(1);
+  const [ownershipPage, setOwnershipPage] = useState(1);
+  const [activeSection, setActiveSection] = useState('account');
   const [savingStatus, setSavingStatus] = useState(false);
   const [selectedMemberStatus, setSelectedMemberStatus] = useState<
     AdminMember['memberStatus'] | ''
@@ -185,6 +190,10 @@ export default function MemberDetailPage(): React.JSX.Element {
         : transactionHistory.filter((item) => item.category === historyFilter),
     [historyFilter, transactionHistory],
   );
+  const historyPageCount = Math.max(1, Math.ceil(visibleHistory.length / HISTORY_PAGE_SIZE));
+  const ownershipPageCount = Math.max(1, Math.ceil(ownerships.length / OWNERSHIP_PAGE_SIZE));
+  const pagedHistory = visibleHistory.slice((historyPage - 1) * HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE);
+  const pagedOwnerships = ownerships.slice((ownershipPage - 1) * OWNERSHIP_PAGE_SIZE, ownershipPage * OWNERSHIP_PAGE_SIZE);
   const refreshTransactionHistory = async (): Promise<void> => {
     setTransactionHistory(await getMemberTransactionHistory(id));
   };
@@ -414,7 +423,20 @@ export default function MemberDetailPage(): React.JSX.Element {
           <p className="text-sm text-muted-foreground">Loading member…</p>
         ) : (
           <>
-            <section className="app-surface flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center sm:justify-between">
+            <nav aria-label="Member sections" className="sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur">
+              {[
+                ['account', 'Account'],
+                ['activity', 'Transactions'],
+                ['wallet-actions', 'Wallet actions'],
+                ['assignment', 'Assign ownership'],
+                ['ownerships', 'Ownerships'],
+              ].filter(([key]) => isSuperAdmin || (key !== 'wallet-actions' && key !== 'assignment')).map(([key, label]) => (
+                <button key={key} type="button" aria-current={activeSection === key ? 'page' : undefined} onClick={() => { setActiveSection(key); window.scrollTo({ top: 0 }); }} className={`shrink-0 rounded-lg px-4 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ${activeSection === key ? 'bg-brand text-white' : 'text-muted-foreground hover:bg-brand/10 hover:text-brand'}`}>{label}</button>
+              ))}
+            </nav>
+
+            {activeSection === 'account' && <>
+            <section id="account" className="app-surface scroll-mt-36 flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <span className="grid size-11 place-items-center rounded-full bg-brand/10 text-base font-semibold text-brand">
                   {member.name.charAt(0)}
@@ -571,8 +593,10 @@ export default function MemberDetailPage(): React.JSX.Element {
               <Metric label="Amount invested" value={money(totals.invested)} />
               <Metric label="Fixed projected returns" value={money(totals.expected)} />
             </section>
+            </>}
 
-            <section className="app-surface overflow-hidden rounded-xl border">
+            {activeSection === 'activity' &&
+            <section id="activity" className="app-surface scroll-mt-36 overflow-hidden rounded-xl border">
               <div className="flex flex-col gap-3 border-b px-4 py-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h2 className="text-sm font-semibold">Transaction history</h2>
@@ -582,11 +606,10 @@ export default function MemberDetailPage(): React.JSX.Element {
                 </div>
                 <select
                   value={historyFilter}
-                  onChange={(event) =>
-                    setHistoryFilter(
-                      event.target.value as 'ALL' | MemberTransactionHistoryItem['category'],
-                    )
-                  }
+                  onChange={(event) => {
+                    setHistoryFilter(event.target.value as 'ALL' | MemberTransactionHistoryItem['category']);
+                    setHistoryPage(1);
+                  }}
                   className="h-9 rounded-lg border bg-background px-3 text-xs font-medium"
                   aria-label="Filter transaction history"
                 >
@@ -617,7 +640,7 @@ export default function MemberDetailPage(): React.JSX.Element {
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {visibleHistory.map((item) => (
+                    {pagedHistory.map((item) => (
                       <tr key={item.id}>
                         <td className="px-4 py-3">
                           <p className="font-semibold text-foreground">{item.title}</p>
@@ -665,9 +688,10 @@ export default function MemberDetailPage(): React.JSX.Element {
                   </tbody>
                 </table>
               </div>
-            </section>
+              <ListPagination page={historyPage} pageCount={historyPageCount} total={visibleHistory.length} pageSize={HISTORY_PAGE_SIZE} onPageChange={setHistoryPage} />
+            </section>}
 
-            {isSuperAdmin ? <section className="app-surface rounded-xl border border-red-500/25 p-5">
+            {isSuperAdmin && activeSection === 'wallet-actions' ? <section id="wallet-actions" className="app-surface scroll-mt-36 rounded-xl border border-red-500/25 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-semibold">Debit member balance</h2>
@@ -741,7 +765,7 @@ export default function MemberDetailPage(): React.JSX.Element {
               </form>
             </section> : null}
 
-            {isSuperAdmin ? <section className="app-surface rounded-xl border p-5">
+            {isSuperAdmin && activeSection === 'wallet-actions' ? <section className="app-surface rounded-xl border p-5">
               <h2 className="text-sm font-semibold">Credit member balance</h2>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 Records an offline payment and credits the member’s wallet deposit balance
@@ -822,7 +846,7 @@ export default function MemberDetailPage(): React.JSX.Element {
               </form>
             </section> : null}
 
-            {isSuperAdmin ? <section className="app-surface rounded-xl border p-5">
+            {isSuperAdmin && activeSection === 'assignment' ? <section id="assignment" className="app-surface rounded-xl border p-5">
               <div className="flex items-start gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand">
                   <MdAddBusiness className="size-5" />
@@ -1018,7 +1042,7 @@ export default function MemberDetailPage(): React.JSX.Element {
               </form>
             </section> : null}
 
-            <section className="app-surface rounded-xl border p-5">
+            {activeSection === 'account' && <section className="app-surface rounded-xl border p-5">
               <h2 className="text-sm font-semibold">Next of Kin</h2>
               {member.nextOfKin ? (
                 <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
@@ -1046,16 +1070,17 @@ export default function MemberDetailPage(): React.JSX.Element {
               ) : (
                 <p className="mt-2 text-sm text-muted-foreground">No Next of Kin details added.</p>
               )}
-            </section>
+            </section>}
 
-            <section className="app-surface overflow-x-auto rounded-xl border">
+            {activeSection === 'ownerships' &&
+            <section id="ownerships" className="app-surface scroll-mt-36 rounded-xl border">
               <div className="border-b px-4 py-3">
                 <h2 className="text-sm font-semibold">Ownerships</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Earnings are approved from the Payouts section after completion.
                 </p>
               </div>
-              <table className="w-full min-w-[760px] text-left text-xs">
+              <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="border-b bg-muted/30 text-muted-foreground">
                   <tr>
                     {[
@@ -1075,7 +1100,7 @@ export default function MemberDetailPage(): React.JSX.Element {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {ownerships.map((item) => (
+                  {pagedOwnerships.map((item) => (
                     <tr key={item._id}>
                       <td className="px-4 py-3 font-medium">{item.opportunityId.title}</td>
                       <td className="px-4 py-3">
@@ -1126,11 +1151,32 @@ export default function MemberDetailPage(): React.JSX.Element {
                   ) : null}
                 </tbody>
               </table>
-            </section>
+              </div>
+              <ListPagination page={ownershipPage} pageCount={ownershipPageCount} total={ownerships.length} pageSize={OWNERSHIP_PAGE_SIZE} onPageChange={setOwnershipPage} />
+            </section>}
           </>
         )}
       </div>
     </DashboardShell>
+  );
+}
+
+function ListPagination({ page, pageCount, total, pageSize, onPageChange }: Readonly<{
+  page: number;
+  pageCount: number;
+  total: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+}>): React.JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">
+      <span>{total === 0 ? 'No records' : `Showing ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total}`}</span>
+      <div className="flex items-center gap-2">
+        <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className="rounded-lg border px-3 py-2 font-semibold text-foreground disabled:opacity-40">Previous</button>
+        <span aria-live="polite">Page {page} of {pageCount}</span>
+        <button type="button" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)} className="rounded-lg border px-3 py-2 font-semibold text-foreground disabled:opacity-40">Next</button>
+      </div>
+    </div>
   );
 }
 

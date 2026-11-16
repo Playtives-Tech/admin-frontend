@@ -104,6 +104,7 @@ export interface Opportunity {
   capitalExitDescription: string;
   projectionDisclaimer: string;
   projectedReturnRatePercent: number;
+  profitDeductionPercent: number;
   projectedDistributionPerUnitMinorUnits: number | null;
   projectedDistributionPerUnitMinimumMinorUnits: number | null;
   projectedDistributionPerUnitMaximumMinorUnits: number | null;
