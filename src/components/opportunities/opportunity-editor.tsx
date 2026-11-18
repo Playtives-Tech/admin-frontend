@@ -81,6 +81,8 @@ type FormState = {
   interestModeEnabled: boolean;
   hideInterestFromDashboard: boolean;
   historicalOnly: boolean;
+  accessMode: 'PUBLIC' | 'SELECTED_MEMBERS_ONLY';
+  invitedMemberIds: string;
   interestCurrency: 'NGN' | 'GBP' | 'USD';
   interestTargetAmount: string;
   interestAcknowledgementText: string;
@@ -144,6 +146,8 @@ const emptyForm: FormState = {
   interestModeEnabled: false,
   hideInterestFromDashboard: false,
   historicalOnly: false,
+  accessMode: 'PUBLIC',
+  invitedMemberIds: '',
   interestCurrency: 'NGN',
   interestTargetAmount: '',
   interestAcknowledgementText:
@@ -248,6 +252,8 @@ function toForm(opportunity: Opportunity): FormState {
     interestModeEnabled: opportunity.interestModeEnabled ?? false,
     hideInterestFromDashboard: opportunity.hideInterestFromDashboard ?? false,
     historicalOnly: opportunity.historicalOnly ?? false,
+    accessMode: opportunity.accessMode ?? 'PUBLIC',
+    invitedMemberIds: (opportunity.invitedMemberIds ?? []).join(', '),
     interestCurrency: opportunity.interestCurrency ?? 'NGN',
     interestTargetAmount:
       opportunity.interestTargetAmount == null ? '' : String(opportunity.interestTargetAmount),
@@ -467,6 +473,10 @@ export function OpportunityEditor({
     interestModeEnabled: form.interestModeEnabled,
     hideInterestFromDashboard: form.hideInterestFromDashboard,
     historicalOnly: form.historicalOnly,
+    accessMode: form.accessMode,
+    invitedMemberIds: form.accessMode === 'SELECTED_MEMBERS_ONLY'
+      ? form.invitedMemberIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean)
+      : [],
     interestCurrency: form.interestCurrency,
     interestTargetAmount: numberOrUndefined(form.interestTargetAmount),
     showInterestProgress: form.interestModeEnabled,
@@ -717,6 +727,19 @@ export function OpportunityEditor({
               </p>
             </section>
             */}
+            <section className="rounded-xl border bg-background p-5">
+              <h2 className="text-base font-semibold">Member access</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Private opportunities are visible and purchasable only by invited members.</p>
+              <label className="mt-3 block text-sm font-medium">Access mode
+                <select className={`${inputClass} mt-2 w-full`} value={form.accessMode} onChange={(event) => set('accessMode', event.target.value as FormState['accessMode'])}>
+                  <option value="PUBLIC">All members</option>
+                  <option value="SELECTED_MEMBERS_ONLY">Selected members only</option>
+                </select>
+              </label>
+              {form.accessMode === 'SELECTED_MEMBERS_ONLY' ? <label className="mt-3 block text-sm font-medium">Invited member IDs (comma-separated)
+                <textarea className={`${inputClass} mt-2 w-full`} value={form.invitedMemberIds} onChange={(event) => set('invitedMemberIds', event.target.value)} placeholder="Paste member IDs" />
+              </label> : null}
+            </section>
             {loadedOpportunity && !form.assetLifecycleEnabled ? (
               <ExecutionProgressPanel
                 opportunity={loadedOpportunity}

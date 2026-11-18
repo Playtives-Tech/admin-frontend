@@ -140,6 +140,8 @@ export interface Opportunity {
   interestModeEnabled: boolean;
   hideInterestFromDashboard: boolean;
   historicalOnly: boolean;
+  accessMode?: 'PUBLIC' | 'SELECTED_MEMBERS_ONLY';
+  invitedMemberIds?: string[];
   isConcluded?: boolean;
   interestCurrency: InterestCurrency;
   interestTargetAmount: number | null;
