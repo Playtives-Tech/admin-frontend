@@ -75,6 +75,10 @@ export interface Opportunity {
   returnModel: ReturnModel;
   projectionType: ProjectionType;
   summary: string;
+  transactionSummary?: string;
+  riskSummary?: string;
+  feeSummary?: string;
+  actualDeploymentAt?: string | null;
   about?: string;
   agreement?: string;
   agreementVersion: string;

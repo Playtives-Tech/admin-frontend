@@ -27,6 +27,9 @@ type FormState = {
   category: string;
   relatedOpportunityId: string;
   summary: string;
+  transactionSummary: string;
+  riskSummary: string;
+  feeSummary: string;
   about: string;
   agreement: string;
   agreementResourceUrl: string;
@@ -54,6 +57,7 @@ type FormState = {
   memberAvailabilityDate: string;
   offerClosesAt: string;
   commencementDate: string;
+  actualDeploymentAt: string;
   assetLifecycleEnabled: boolean;
   assetLifecycleStatus:
     | 'FUNDING'
@@ -101,6 +105,9 @@ const emptyForm: FormState = {
   category: '',
   relatedOpportunityId: '',
   summary: '',
+  transactionSummary: '',
+  riskSummary: '',
+  feeSummary: '',
   about: '',
   agreement: '',
   agreementResourceUrl: '',
@@ -129,6 +136,7 @@ const emptyForm: FormState = {
   memberAvailabilityDate: '',
   offerClosesAt: '',
   commencementDate: '',
+  actualDeploymentAt: '',
   assetLifecycleEnabled: false,
   assetLifecycleStatus: 'FUNDING',
   fundingClosedAt: '',
@@ -183,6 +191,9 @@ function toForm(opportunity: Opportunity): FormState {
     category: opportunity.category,
     relatedOpportunityId: opportunity.relatedOpportunityId ?? '',
     summary: opportunity.summary,
+    transactionSummary: opportunity.transactionSummary ?? '',
+    riskSummary: opportunity.riskSummary ?? '',
+    feeSummary: opportunity.feeSummary ?? '',
     about: opportunity.about ?? '',
     agreement: opportunity.agreement ?? '',
     agreementResourceUrl: opportunity.agreementResourceUrl ?? '',
@@ -227,6 +238,7 @@ function toForm(opportunity: Opportunity): FormState {
     memberAvailabilityDate: opportunity.memberAvailabilityDate?.slice(0, 10) ?? '',
     offerClosesAt: opportunity.offerClosesAt?.slice(0, 10) ?? '',
     commencementDate: opportunity.commencementDate?.slice(0, 10) ?? '',
+    actualDeploymentAt: opportunity.actualDeploymentAt?.slice(0, 10) ?? '',
     assetLifecycleEnabled: opportunity.assetLifecycleEnabled ?? false,
     assetLifecycleStatus: opportunity.assetLifecycleStatus ?? 'FUNDING',
     fundingClosedAt: opportunity.fundingClosedAt?.slice(0, 10) ?? '',
@@ -286,7 +298,7 @@ export function OpportunityEditor({
   const [revision, setRevision] = useState(1);
   const [loadedOpportunity, setLoadedOpportunity] = useState<Opportunity | null>(null);
   const [currentStatus, setCurrentStatus] = useState<
-    'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED'
+    'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED'
   >('DRAFT');
   const [draftReady, setDraftReady] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -346,8 +358,8 @@ export function OpportunityEditor({
         setLoadedOpportunity(value);
         setRevision(value.revision);
         setCurrentStatus(
-          ['PUBLISHED', 'INTEREST_OPEN', 'INTEREST_CLOSED'].includes(value.status)
-            ? (value.status as 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED')
+          ['PUBLISHED', 'INTEREST_OPEN', 'INTEREST_CLOSED', 'COMPLETED', 'CANCELLED'].includes(value.status)
+            ? (value.status as 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED')
             : 'DRAFT',
         );
         if (draft?.baseRevision === value.revision) {
@@ -399,12 +411,15 @@ export function OpportunityEditor({
   }, [form.durationValue, form.price, form.returnRate, form.returnSchedule, form.rolloverAllowed]);
 
   const payload = (
-    status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED',
+    status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED',
   ): OpportunityPayload => ({
     title: form.title.trim(),
     category: form.category.trim(),
     relatedOpportunityId: form.relatedOpportunityId || null,
     summary: form.summary.trim(),
+    transactionSummary: form.transactionSummary.trim(),
+    riskSummary: form.riskSummary.trim(),
+    feeSummary: form.feeSummary.trim(),
     about: form.about.trim(),
     agreement: form.agreement.trim(),
     agreementVersion: loadedOpportunity?.agreementVersion || '1.0',
@@ -454,6 +469,7 @@ export function OpportunityEditor({
     memberAvailabilityDate: form.memberAvailabilityDate || undefined,
     offerClosesAt: form.offerClosesAt || undefined,
     commencementDate: form.commencementDate || undefined,
+    actualDeploymentAt: form.actualDeploymentAt || undefined,
     assetLifecycleEnabled: form.assetLifecycleEnabled,
     assetLifecycleStatus: form.assetLifecycleEnabled ? form.assetLifecycleStatus : undefined,
     fundingClosedAt: form.fundingClosedAt || undefined,
@@ -496,7 +512,7 @@ export function OpportunityEditor({
     status,
   });
 
-  async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED') {
+  async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED') {
     if (!form.title.trim() || !form.category.trim() || !form.summary.trim())
       return notify.error('Title, category and summary are required.');
     if (
@@ -662,13 +678,19 @@ export function OpportunityEditor({
                   </Link>
                 )}
                 {currentStatus !== 'DRAFT' ? (
-                  <button
+                  <><button
                     disabled={saving || !isSuperAdmin}
                     onClick={() => save(currentStatus)}
                     className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {saving ? 'Saving opportunity…' : 'Save opportunity'}
                   </button>
+                  {currentStatus === 'PUBLISHED' && isSuperAdmin ? (
+                    <>
+                      <button type="button" disabled={saving} onClick={() => { if (window.confirm('Mark this opportunity completed? Confirm settlement has been recorded.')) void save('COMPLETED'); }} className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60">Mark completed</button>
+                      <button type="button" disabled={saving} onClick={() => { if (window.confirm('Cancel this opportunity? Members will see it as cancelled.')) void save('CANCELLED'); }} className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-60">Cancel</button>
+                    </>
+                  ) : null}</>
                 ) : (
                   <>
                     <button
@@ -795,6 +817,15 @@ export function OpportunityEditor({
                   value={form.about}
                   onChange={(e) => set('about', e.target.value)}
                 />
+              </Field>
+              <Field label="Underlying transaction" wide>
+                <textarea className={inputClass} rows={4} value={form.transactionSummary} onChange={(e) => set('transactionSummary', e.target.value)} />
+              </Field>
+              <Field label="Material risks" wide>
+                <textarea className={inputClass} rows={4} value={form.riskSummary} onChange={(e) => set('riskSummary', e.target.value)} />
+              </Field>
+              <Field label="Fees and deductions" wide>
+                <textarea className={inputClass} rows={3} value={form.feeSummary} onChange={(e) => set('feeSummary', e.target.value)} />
               </Field>
               <Field label="Member agreement (Markdown supported)" wide>
                 <textarea
@@ -1070,7 +1101,7 @@ export function OpportunityEditor({
               </Field>
               <Field
                 label="Deal start date"
-                hint="The deal begins and the monthly return schedule starts from this date."
+                hint="Scheduled start for new deals. Existing member payout schedules remain unchanged."
               >
                 <input
                   type="date"
@@ -1078,6 +1109,9 @@ export function OpportunityEditor({
                   value={form.commencementDate}
                   onChange={(e) => set('commencementDate', e.target.value)}
                 />
+              </Field>
+              <Field label="Actual deployment date" hint="Observed date the deal was deployed. This does not recalculate existing maturity or payouts.">
+                <input type="date" className={inputClass} value={form.actualDeploymentAt} onChange={(e) => set('actualDeploymentAt', e.target.value)} />
               </Field>
             </Section>
             <Section
