@@ -49,6 +49,11 @@ export type NotificationCampaign = Readonly<{
 }>;
 
 export const notificationService = {
+  previewEmail: (input: NotificationCampaignInput) =>
+    api<{ html: string }>('/v1/admin/notifications/preview-email', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   preview: (input: NotificationCampaignInput) =>
     api<NotificationPreview>('/v1/admin/notifications/preview', {
       method: 'POST',

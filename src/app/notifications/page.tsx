@@ -131,6 +131,7 @@ export default function NotificationsPage(): React.JSX.Element {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [campaigns, setCampaigns] = useState<NotificationCampaign[]>([]);
   const [preview, setPreview] = useState<NotificationPreview | null>(null);
+  const [emailPreviewHtml, setEmailPreviewHtml] = useState('');
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -183,6 +184,23 @@ export default function NotificationsPage(): React.JSX.Element {
   );
 
   useEffect(() => setPreview(null), [campaignInput]);
+
+  useEffect(() => {
+    setEmailPreviewHtml('');
+    if (!channels.includes('email') || !subject.trim() || !message.trim()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void notificationService.previewEmail({
+        ...campaignInput,
+        audiences: campaignInput.audiences.length ? campaignInput.audiences : ['all-active'],
+      }).then(({ html }) => {
+        if (!cancelled) setEmailPreviewHtml(html);
+      }).catch(() => {
+        if (!cancelled) setEmailPreviewHtml('');
+      });
+    }, 500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [campaignInput, channels, message, subject]);
 
   function toggleAudience(audienceId: AudienceId): void {
     setSelectedAudiences((current) => {
@@ -473,7 +491,7 @@ export default function NotificationsPage(): React.JSX.Element {
               <SectionHeading
                 count="03"
                 title="Write your message"
-                description="The member's first name and the existing Playtives email greeting are added automatically."
+                description="Write the title and message exactly as members should read them."
               />
               <label className="mt-5 block text-sm font-medium text-foreground">
                   Notification title {channels.includes('email') ? '/ email subject' : ''}
@@ -494,9 +512,21 @@ export default function NotificationsPage(): React.JSX.Element {
                 />
               </label>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/55 px-4 py-3 text-xs text-muted-foreground">
-                <span>The member receives this in the existing Playtives email format.</span>
+                <span>Line breaks are preserved in the delivered email.</span>
                 <span className="font-medium text-foreground">{message.length} characters</span>
               </div>
+              {channels.includes('email') ? (
+                <div className="mt-5 min-w-0">
+                  <p className="text-sm font-semibold">Delivered email preview</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Sample recipient: Alex. The layout below uses the delivery template.</p>
+                  <p className="mt-3 break-words rounded-t-xl border border-b-0 bg-muted/40 px-3 py-2 text-xs"><span className="text-muted-foreground">Subject:</span> {subject || 'Email subject'}</p>
+                  {emailPreviewHtml ? (
+                    <iframe title="Delivered email preview" sandbox="" srcDoc={emailPreviewHtml} className="h-[580px] w-full rounded-b-xl border bg-white" />
+                  ) : (
+                    <div className="grid h-40 place-items-center rounded-b-xl border text-xs text-muted-foreground">Enter a title and message to preview the email.</div>
+                  )}
+                </div>
+              ) : null}
             </section>
           </div>
 
@@ -550,16 +580,11 @@ export default function NotificationsPage(): React.JSX.Element {
                 </div>
               </dl>
 
-              <div className="mt-5 rounded-xl border border-dashed bg-muted/25 p-3.5">
-                {channels.includes('email') ? (
-                  <p className="text-xs font-semibold text-muted-foreground">
-                    {subject || 'Email subject'}
-                  </p>
-                ) : null}
+              {!channels.includes('email') ? <div className="mt-5 rounded-xl border border-dashed bg-muted/25 p-3.5">
                 <p className="mt-2 whitespace-pre-line text-xs leading-5 text-foreground">
                   {message || 'Your message preview will appear here.'}
                 </p>
-              </div>
+              </div> : null}
 
               {preview ? (
                 <div className="mt-4 rounded-xl border border-brand/25 bg-brand/5 p-3.5 text-sm">
