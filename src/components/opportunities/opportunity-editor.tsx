@@ -95,6 +95,7 @@ type FormState = {
     label: string;
     options: string[];
     required: boolean;
+    answerType?: 'options' | 'options_with_text' | 'text';
     purpose?: 'participation_amount' | null;
     amountOptions?: Array<{ amount: number | null; minimum: boolean }>;
   }>;
@@ -527,13 +528,15 @@ export function OpportunityEditor({
       form.interestQuestions.some(
         (question) =>
           !question.label.trim() ||
-          question.options.some((option) => !option.trim()) ||
-          question.options.length < 2 ||
-          new Set(question.options.map((option) => option.trim().toLowerCase()).filter(Boolean))
-            .size !== question.options.length,
+          ((question.answerType ?? 'options') === 'text'
+            ? question.options.length !== 0
+            : question.options.some((option) => !option.trim()) ||
+              question.options.length < 2 ||
+              new Set(question.options.map((option) => option.trim().toLowerCase()).filter(Boolean))
+                .size !== question.options.length),
       )
     )
-      return notify.error('Each custom question needs a title and at least two unique options.');
+      return notify.error('Each question needs a title; option questions need at least two unique options.');
     const amountQuestions = form.interestQuestions.filter(
       (question) => question.purpose === 'participation_amount',
     );
@@ -543,6 +546,7 @@ export function OpportunityEditor({
         amountQuestions.some(
           (question) =>
             !question.required ||
+            (question.answerType ?? 'options') !== 'options' ||
             question.amountOptions?.length !== question.options.length ||
             question.amountOptions.some(
               (option) =>
@@ -1294,6 +1298,7 @@ export function OpportunityEditor({
                               label: '',
                               options: ['', ''],
                               required: true,
+                              answerType: 'options',
                             },
                           ])
                         }
@@ -1336,9 +1341,34 @@ export function OpportunityEditor({
                               Remove
                             </button>
                           </div>
+                          <label className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            Answer format
+                            <select
+                              className={`${inputClass} w-auto min-w-44`}
+                              value={question.answerType ?? 'options'}
+                              onChange={(event) =>
+                                set('interestQuestions', form.interestQuestions.map((item, index) =>
+                                  index === questionIndex
+                                    ? {
+                                        ...item,
+                                        answerType: event.target.value as 'options' | 'options_with_text' | 'text',
+                                        options: event.target.value === 'text' ? [] : item.options.length >= 2 ? item.options : ['', ''],
+                                        purpose: event.target.value === 'options' ? item.purpose : null,
+                                        amountOptions: event.target.value === 'options' ? item.amountOptions : [],
+                                      }
+                                    : item,
+                                ))
+                              }
+                            >
+                              <option value="options">Options only</option>
+                              <option value="options_with_text">Options + own answer</option>
+                              <option value="text">Written answer only</option>
+                            </select>
+                          </label>
                           <label className="mt-3 flex items-center gap-2 text-xs font-semibold">
                             <input
                               type="checkbox"
+                              disabled={(question.answerType ?? 'options') !== 'options'}
                               checked={question.purpose === 'participation_amount'}
                               onChange={(event) =>
                                 set(
@@ -1363,7 +1393,7 @@ export function OpportunityEditor({
                             This question asks how much the member may participate with (
                             {form.interestCurrency})
                           </label>
-                          <div className="mt-3 grid gap-2">
+                          {(question.answerType ?? 'options') !== 'text' ? <div className="mt-3 grid gap-2">
                             {question.options.map((option, optionIndex) => (
                               <div
                                 className="flex flex-wrap gap-2"
@@ -1497,7 +1527,7 @@ export function OpportunityEditor({
                                 </button>
                               </div>
                             ))}
-                          </div>
+                          </div> : <p className="mt-3 text-xs text-muted-foreground">Members will type their answer in a text field.</p>}
                           <div className="mt-3 flex items-center justify-between">
                             <label className="flex items-center gap-2 text-xs">
                               <input
@@ -1517,7 +1547,7 @@ export function OpportunityEditor({
                               />{' '}
                               Required
                             </label>
-                            <button
+                            {(question.answerType ?? 'options') !== 'text' ? <button
                               type="button"
                               disabled={question.options.length >= 12}
                               className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-40"
@@ -1543,7 +1573,7 @@ export function OpportunityEditor({
                               }
                             >
                               Add option
-                            </button>
+                            </button> : null}
                           </div>
                         </div>
                       ))}

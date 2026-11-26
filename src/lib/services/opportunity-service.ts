@@ -163,6 +163,7 @@ export interface Opportunity {
     label: string;
     options: string[];
     required: boolean;
+    answerType?: 'options' | 'options_with_text' | 'text';
     purpose?: 'participation_amount' | null;
     amountOptions?: Array<{ amount: number | null; minimum: boolean }>;
   }>;
