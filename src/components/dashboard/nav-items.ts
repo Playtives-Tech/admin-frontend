@@ -26,6 +26,7 @@ export interface NavItem {
 
 export const navItems: NavItem[] = [
   { href: '/overview', label: 'Overview', icon: PieChart },
+  { href: '/product-analytics', label: 'Product Analytics', icon: ChartNoAxesCombined, superAdminOnly: true },
   { href: '/members', label: 'Members', icon: UsersRound },
   { href: '/administrators', label: 'Administrators', icon: ShieldCheck, superAdminOnly: true },
   { href: '/participation-requests', label: 'Participation Requests', icon: UserCheck },
@@ -58,7 +59,7 @@ export const navGroups: ReadonlyArray<{ label: string; items: NavItem[] }> = [
   {
     label: 'Member management',
     items: navItems.filter((item) =>
-      ['/overview', '/members', '/administrators', '/participation-requests', '/member-codes'].includes(item.href),
+      ['/overview', '/product-analytics', '/members', '/administrators', '/participation-requests', '/member-codes'].includes(item.href),
     ),
   },
   {

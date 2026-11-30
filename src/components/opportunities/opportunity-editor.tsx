@@ -27,6 +27,9 @@ type FormState = {
   category: string;
   relatedOpportunityId: string;
   summary: string;
+  transactionSummary: string;
+  riskSummary: string;
+  feeSummary: string;
   about: string;
   agreement: string;
   agreementResourceUrl: string;
@@ -54,6 +57,7 @@ type FormState = {
   memberAvailabilityDate: string;
   offerClosesAt: string;
   commencementDate: string;
+  actualDeploymentAt: string;
   assetLifecycleEnabled: boolean;
   assetLifecycleStatus:
     | 'FUNDING'
@@ -81,6 +85,8 @@ type FormState = {
   interestModeEnabled: boolean;
   hideInterestFromDashboard: boolean;
   historicalOnly: boolean;
+  accessMode: 'PUBLIC' | 'SELECTED_MEMBERS_ONLY';
+  invitedMemberIds: string;
   interestCurrency: 'NGN' | 'GBP' | 'USD';
   interestTargetAmount: string;
   interestAcknowledgementText: string;
@@ -89,6 +95,7 @@ type FormState = {
     label: string;
     options: string[];
     required: boolean;
+    answerType?: 'options' | 'options_with_text' | 'text';
     purpose?: 'participation_amount' | null;
     amountOptions?: Array<{ amount: number | null; minimum: boolean }>;
   }>;
@@ -99,6 +106,9 @@ const emptyForm: FormState = {
   category: '',
   relatedOpportunityId: '',
   summary: '',
+  transactionSummary: '',
+  riskSummary: '',
+  feeSummary: '',
   about: '',
   agreement: '',
   agreementResourceUrl: '',
@@ -127,6 +137,7 @@ const emptyForm: FormState = {
   memberAvailabilityDate: '',
   offerClosesAt: '',
   commencementDate: '',
+  actualDeploymentAt: '',
   assetLifecycleEnabled: false,
   assetLifecycleStatus: 'FUNDING',
   fundingClosedAt: '',
@@ -144,6 +155,8 @@ const emptyForm: FormState = {
   interestModeEnabled: false,
   hideInterestFromDashboard: false,
   historicalOnly: false,
+  accessMode: 'PUBLIC',
+  invitedMemberIds: '',
   interestCurrency: 'NGN',
   interestTargetAmount: '',
   interestAcknowledgementText:
@@ -179,6 +192,9 @@ function toForm(opportunity: Opportunity): FormState {
     category: opportunity.category,
     relatedOpportunityId: opportunity.relatedOpportunityId ?? '',
     summary: opportunity.summary,
+    transactionSummary: opportunity.transactionSummary ?? '',
+    riskSummary: opportunity.riskSummary ?? '',
+    feeSummary: opportunity.feeSummary ?? '',
     about: opportunity.about ?? '',
     agreement: opportunity.agreement ?? '',
     agreementResourceUrl: opportunity.agreementResourceUrl ?? '',
@@ -223,6 +239,7 @@ function toForm(opportunity: Opportunity): FormState {
     memberAvailabilityDate: opportunity.memberAvailabilityDate?.slice(0, 10) ?? '',
     offerClosesAt: opportunity.offerClosesAt?.slice(0, 10) ?? '',
     commencementDate: opportunity.commencementDate?.slice(0, 10) ?? '',
+    actualDeploymentAt: opportunity.actualDeploymentAt?.slice(0, 10) ?? '',
     assetLifecycleEnabled: opportunity.assetLifecycleEnabled ?? false,
     assetLifecycleStatus: opportunity.assetLifecycleStatus ?? 'FUNDING',
     fundingClosedAt: opportunity.fundingClosedAt?.slice(0, 10) ?? '',
@@ -248,6 +265,8 @@ function toForm(opportunity: Opportunity): FormState {
     interestModeEnabled: opportunity.interestModeEnabled ?? false,
     hideInterestFromDashboard: opportunity.hideInterestFromDashboard ?? false,
     historicalOnly: opportunity.historicalOnly ?? false,
+    accessMode: opportunity.accessMode ?? 'PUBLIC',
+    invitedMemberIds: (opportunity.invitedMemberIds ?? []).join(', '),
     interestCurrency: opportunity.interestCurrency ?? 'NGN',
     interestTargetAmount:
       opportunity.interestTargetAmount == null ? '' : String(opportunity.interestTargetAmount),
@@ -280,7 +299,7 @@ export function OpportunityEditor({
   const [revision, setRevision] = useState(1);
   const [loadedOpportunity, setLoadedOpportunity] = useState<Opportunity | null>(null);
   const [currentStatus, setCurrentStatus] = useState<
-    'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED'
+    'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED'
   >('DRAFT');
   const [draftReady, setDraftReady] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -340,8 +359,8 @@ export function OpportunityEditor({
         setLoadedOpportunity(value);
         setRevision(value.revision);
         setCurrentStatus(
-          ['PUBLISHED', 'INTEREST_OPEN', 'INTEREST_CLOSED'].includes(value.status)
-            ? (value.status as 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED')
+          ['PUBLISHED', 'INTEREST_OPEN', 'INTEREST_CLOSED', 'COMPLETED', 'CANCELLED'].includes(value.status)
+            ? (value.status as 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED')
             : 'DRAFT',
         );
         if (draft?.baseRevision === value.revision) {
@@ -393,12 +412,15 @@ export function OpportunityEditor({
   }, [form.durationValue, form.price, form.returnRate, form.returnSchedule, form.rolloverAllowed]);
 
   const payload = (
-    status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED',
+    status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED',
   ): OpportunityPayload => ({
     title: form.title.trim(),
     category: form.category.trim(),
     relatedOpportunityId: form.relatedOpportunityId || null,
     summary: form.summary.trim(),
+    transactionSummary: form.transactionSummary.trim(),
+    riskSummary: form.riskSummary.trim(),
+    feeSummary: form.feeSummary.trim(),
     about: form.about.trim(),
     agreement: form.agreement.trim(),
     agreementVersion: loadedOpportunity?.agreementVersion || '1.0',
@@ -448,6 +470,7 @@ export function OpportunityEditor({
     memberAvailabilityDate: form.memberAvailabilityDate || undefined,
     offerClosesAt: form.offerClosesAt || undefined,
     commencementDate: form.commencementDate || undefined,
+    actualDeploymentAt: form.actualDeploymentAt || undefined,
     assetLifecycleEnabled: form.assetLifecycleEnabled,
     assetLifecycleStatus: form.assetLifecycleEnabled ? form.assetLifecycleStatus : undefined,
     fundingClosedAt: form.fundingClosedAt || undefined,
@@ -467,6 +490,10 @@ export function OpportunityEditor({
     interestModeEnabled: form.interestModeEnabled,
     hideInterestFromDashboard: form.hideInterestFromDashboard,
     historicalOnly: form.historicalOnly,
+    accessMode: form.accessMode,
+    invitedMemberIds: form.accessMode === 'SELECTED_MEMBERS_ONLY'
+      ? form.invitedMemberIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean)
+      : [],
     interestCurrency: form.interestCurrency,
     interestTargetAmount: numberOrUndefined(form.interestTargetAmount),
     showInterestProgress: form.interestModeEnabled,
@@ -486,7 +513,7 @@ export function OpportunityEditor({
     status,
   });
 
-  async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED') {
+  async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED') {
     if (!form.title.trim() || !form.category.trim() || !form.summary.trim())
       return notify.error('Title, category and summary are required.');
     if (
@@ -501,13 +528,15 @@ export function OpportunityEditor({
       form.interestQuestions.some(
         (question) =>
           !question.label.trim() ||
-          question.options.some((option) => !option.trim()) ||
-          question.options.length < 2 ||
-          new Set(question.options.map((option) => option.trim().toLowerCase()).filter(Boolean))
-            .size !== question.options.length,
+          ((question.answerType ?? 'options') === 'text'
+            ? question.options.length !== 0
+            : question.options.some((option) => !option.trim()) ||
+              question.options.length < 2 ||
+              new Set(question.options.map((option) => option.trim().toLowerCase()).filter(Boolean))
+                .size !== question.options.length),
       )
     )
-      return notify.error('Each custom question needs a title and at least two unique options.');
+      return notify.error('Each question needs a title; option questions need at least two unique options.');
     const amountQuestions = form.interestQuestions.filter(
       (question) => question.purpose === 'participation_amount',
     );
@@ -517,6 +546,7 @@ export function OpportunityEditor({
         amountQuestions.some(
           (question) =>
             !question.required ||
+            (question.answerType ?? 'options') !== 'options' ||
             question.amountOptions?.length !== question.options.length ||
             question.amountOptions.some(
               (option) =>
@@ -652,13 +682,19 @@ export function OpportunityEditor({
                   </Link>
                 )}
                 {currentStatus !== 'DRAFT' ? (
-                  <button
+                  <><button
                     disabled={saving || !isSuperAdmin}
                     onClick={() => save(currentStatus)}
                     className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {saving ? 'Saving opportunity…' : 'Save opportunity'}
                   </button>
+                  {currentStatus === 'PUBLISHED' && isSuperAdmin ? (
+                    <>
+                      <button type="button" disabled={saving} onClick={() => { if (window.confirm('Mark this opportunity completed? Confirm settlement has been recorded.')) void save('COMPLETED'); }} className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60">Mark completed</button>
+                      <button type="button" disabled={saving} onClick={() => { if (window.confirm('Cancel this opportunity? Members will see it as cancelled.')) void save('CANCELLED'); }} className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-60">Cancel</button>
+                    </>
+                  ) : null}</>
                 ) : (
                   <>
                     <button
@@ -717,6 +753,19 @@ export function OpportunityEditor({
               </p>
             </section>
             */}
+            <section className="rounded-xl border bg-background p-5">
+              <h2 className="text-base font-semibold">Member access</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Private opportunities are visible and purchasable only by invited members.</p>
+              <label className="mt-3 block text-sm font-medium">Access mode
+                <select className={`${inputClass} mt-2 w-full`} value={form.accessMode} onChange={(event) => set('accessMode', event.target.value as FormState['accessMode'])}>
+                  <option value="PUBLIC">All members</option>
+                  <option value="SELECTED_MEMBERS_ONLY">Selected members only</option>
+                </select>
+              </label>
+              {form.accessMode === 'SELECTED_MEMBERS_ONLY' ? <label className="mt-3 block text-sm font-medium">Invited member IDs (comma-separated)
+                <textarea className={`${inputClass} mt-2 w-full`} value={form.invitedMemberIds} onChange={(event) => set('invitedMemberIds', event.target.value)} placeholder="Paste member IDs" />
+              </label> : null}
+            </section>
             {loadedOpportunity && !form.assetLifecycleEnabled ? (
               <ExecutionProgressPanel
                 opportunity={loadedOpportunity}
@@ -772,6 +821,15 @@ export function OpportunityEditor({
                   value={form.about}
                   onChange={(e) => set('about', e.target.value)}
                 />
+              </Field>
+              <Field label="Underlying transaction" wide>
+                <textarea className={inputClass} rows={4} value={form.transactionSummary} onChange={(e) => set('transactionSummary', e.target.value)} />
+              </Field>
+              <Field label="Material risks" wide>
+                <textarea className={inputClass} rows={4} value={form.riskSummary} onChange={(e) => set('riskSummary', e.target.value)} />
+              </Field>
+              <Field label="Fees and deductions" wide>
+                <textarea className={inputClass} rows={3} value={form.feeSummary} onChange={(e) => set('feeSummary', e.target.value)} />
               </Field>
               <Field label="Member agreement (Markdown supported)" wide>
                 <textarea
@@ -1047,7 +1105,7 @@ export function OpportunityEditor({
               </Field>
               <Field
                 label="Deal start date"
-                hint="The deal begins and the monthly return schedule starts from this date."
+                hint="Scheduled start for new deals. Existing member payout schedules remain unchanged."
               >
                 <input
                   type="date"
@@ -1055,6 +1113,9 @@ export function OpportunityEditor({
                   value={form.commencementDate}
                   onChange={(e) => set('commencementDate', e.target.value)}
                 />
+              </Field>
+              <Field label="Actual deployment date" hint="Observed date the deal was deployed. This does not recalculate existing maturity or payouts.">
+                <input type="date" className={inputClass} value={form.actualDeploymentAt} onChange={(e) => set('actualDeploymentAt', e.target.value)} />
               </Field>
             </Section>
             <Section
@@ -1237,6 +1298,7 @@ export function OpportunityEditor({
                               label: '',
                               options: ['', ''],
                               required: true,
+                              answerType: 'options',
                             },
                           ])
                         }
@@ -1279,9 +1341,34 @@ export function OpportunityEditor({
                               Remove
                             </button>
                           </div>
+                          <label className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                            Answer format
+                            <select
+                              className={`${inputClass} w-auto min-w-44`}
+                              value={question.answerType ?? 'options'}
+                              onChange={(event) =>
+                                set('interestQuestions', form.interestQuestions.map((item, index) =>
+                                  index === questionIndex
+                                    ? {
+                                        ...item,
+                                        answerType: event.target.value as 'options' | 'options_with_text' | 'text',
+                                        options: event.target.value === 'text' ? [] : item.options.length >= 2 ? item.options : ['', ''],
+                                        purpose: event.target.value === 'options' ? item.purpose : null,
+                                        amountOptions: event.target.value === 'options' ? item.amountOptions : [],
+                                      }
+                                    : item,
+                                ))
+                              }
+                            >
+                              <option value="options">Options only</option>
+                              <option value="options_with_text">Options + own answer</option>
+                              <option value="text">Written answer only</option>
+                            </select>
+                          </label>
                           <label className="mt-3 flex items-center gap-2 text-xs font-semibold">
                             <input
                               type="checkbox"
+                              disabled={(question.answerType ?? 'options') !== 'options'}
                               checked={question.purpose === 'participation_amount'}
                               onChange={(event) =>
                                 set(
@@ -1306,7 +1393,7 @@ export function OpportunityEditor({
                             This question asks how much the member may participate with (
                             {form.interestCurrency})
                           </label>
-                          <div className="mt-3 grid gap-2">
+                          {(question.answerType ?? 'options') !== 'text' ? <div className="mt-3 grid gap-2">
                             {question.options.map((option, optionIndex) => (
                               <div
                                 className="flex flex-wrap gap-2"
@@ -1440,7 +1527,7 @@ export function OpportunityEditor({
                                 </button>
                               </div>
                             ))}
-                          </div>
+                          </div> : <p className="mt-3 text-xs text-muted-foreground">Members will type their answer in a text field.</p>}
                           <div className="mt-3 flex items-center justify-between">
                             <label className="flex items-center gap-2 text-xs">
                               <input
@@ -1460,7 +1547,7 @@ export function OpportunityEditor({
                               />{' '}
                               Required
                             </label>
-                            <button
+                            {(question.answerType ?? 'options') !== 'text' ? <button
                               type="button"
                               disabled={question.options.length >= 12}
                               className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-40"
@@ -1486,7 +1573,7 @@ export function OpportunityEditor({
                               }
                             >
                               Add option
-                            </button>
+                            </button> : null}
                           </div>
                         </div>
                       ))}

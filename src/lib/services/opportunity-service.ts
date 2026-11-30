@@ -75,6 +75,10 @@ export interface Opportunity {
   returnModel: ReturnModel;
   projectionType: ProjectionType;
   summary: string;
+  transactionSummary?: string;
+  riskSummary?: string;
+  feeSummary?: string;
+  actualDeploymentAt?: string | null;
   about?: string;
   agreement?: string;
   agreementVersion: string;
@@ -140,6 +144,8 @@ export interface Opportunity {
   interestModeEnabled: boolean;
   hideInterestFromDashboard: boolean;
   historicalOnly: boolean;
+  accessMode?: 'PUBLIC' | 'SELECTED_MEMBERS_ONLY';
+  invitedMemberIds?: string[];
   isConcluded?: boolean;
   interestCurrency: InterestCurrency;
   interestTargetAmount: number | null;
@@ -157,6 +163,7 @@ export interface Opportunity {
     label: string;
     options: string[];
     required: boolean;
+    answerType?: 'options' | 'options_with_text' | 'text';
     purpose?: 'participation_amount' | null;
     amountOptions?: Array<{ amount: number | null; minimum: boolean }>;
   }>;
