@@ -194,7 +194,7 @@ export default function PayoutsPage(): React.JSX.Element {
         ) : tab === 'UPCOMING' ? (
           <section className="app-surface overflow-hidden rounded-2xl border">
             <div className="border-b p-5">
-              <h2 className="font-sans text-xl font-semibold">Upcoming ownership payouts</h2>
+              <h2 className="font-sans text-xl font-semibold">Upcoming ownership payout (s)</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Scheduled dates for active, non-Internal ownerships. Estimates are not approved payouts or wallet credits. Overdue dates remain here until processed.
               </p>
