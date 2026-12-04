@@ -216,6 +216,7 @@ export default function MembersPage(): React.JSX.Element {
             All time
           </button>
           <DateRangeFilter
+            showAllTime={false}
             value={range === 'all' ? defaultAdminDateRange : range}
             onChange={(value) => {
               setRange(value);

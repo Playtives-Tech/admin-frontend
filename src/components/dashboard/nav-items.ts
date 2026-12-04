@@ -20,13 +20,26 @@ import type { LucideIcon } from 'lucide-react';
 export interface NavItem {
   href: string;
   label: string;
+  mobileLabel?: string;
   icon: LucideIcon;
   superAdminOnly?: boolean;
 }
 
 export const navItems: NavItem[] = [
   { href: '/overview', label: 'Overview', icon: PieChart },
-  { href: '/product-analytics', label: 'Product Analytics', icon: ChartNoAxesCombined, superAdminOnly: true },
+  {
+    href: '/product-analytics',
+    label: 'Product Analytics',
+    icon: ChartNoAxesCombined,
+    superAdminOnly: true,
+  },
+  {
+    href: '/revenue',
+    label: 'Revenue & Profitability',
+    mobileLabel: 'Revenue',
+    icon: ChartNoAxesCombined,
+    superAdminOnly: true,
+  },
   { href: '/members', label: 'Members', icon: UsersRound },
   { href: '/administrators', label: 'Administrators', icon: ShieldCheck, superAdminOnly: true },
   { href: '/participation-requests', label: 'Participation Requests', icon: UserCheck },
@@ -48,7 +61,10 @@ export const navItems: NavItem[] = [
   // { href: '/activity', label: 'Wallet Activity', icon: ScrollText },
 ];
 
-export function canAccessNavItem(item: NavItem, user: { roles: string[]; adminSections: string[] | null } | null): boolean {
+export function canAccessNavItem(
+  item: NavItem,
+  user: { roles: string[]; adminSections: string[] | null } | null,
+): boolean {
   if (!user) return false;
   if (user.roles.includes('SUPER_ADMIN')) return true;
   if (item.superAdminOnly) return false;
@@ -59,7 +75,15 @@ export const navGroups: ReadonlyArray<{ label: string; items: NavItem[] }> = [
   {
     label: 'Member management',
     items: navItems.filter((item) =>
-      ['/overview', '/product-analytics', '/members', '/administrators', '/participation-requests', '/member-codes'].includes(item.href),
+      [
+        '/overview',
+        '/product-analytics',
+        '/revenue',
+        '/members',
+        '/administrators',
+        '/participation-requests',
+        '/member-codes',
+      ].includes(item.href),
     ),
   },
   {

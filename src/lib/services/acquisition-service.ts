@@ -66,10 +66,13 @@ export type AcquisitionStats = Readonly<{
 
 export const acquisitionService = {
   reclassify: (ownershipId: string, input: { isInternal: boolean; reason: string }) =>
-    api<AdminAcquisition>(`/v1/admin/acquisitions/${encodeURIComponent(ownershipId)}/classification`, {
-      method: 'PATCH',
-      body: JSON.stringify(input),
-    }),
+    api<AdminAcquisition>(
+      `/v1/admin/acquisitions/${encodeURIComponent(ownershipId)}/classification`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      },
+    ),
   list: (range: AdminDateRange = defaultAdminDateRange) =>
     api<AdminAcquisition[]>(`/v1/admin/acquisitions?${dateRangeSearchParams(range)}`, {
       cache: 'no-store',
@@ -83,12 +86,15 @@ export const acquisitionService = {
     search?: string;
     opportunityId?: string;
     status?: 'all' | AcquisitionStatus;
+    classification?: 'all' | 'genuine' | 'internal';
   }) => {
     const query = new URLSearchParams(dateRangeSearchParams(input.range));
     if (input.search?.trim()) query.set('search', input.search.trim());
     if (input.opportunityId && input.opportunityId !== 'all')
       query.set('opportunityId', input.opportunityId);
     if (input.status && input.status !== 'all') query.set('status', input.status);
+    if (input.classification && input.classification !== 'all')
+      query.set('classification', input.classification);
     return downloadApiFile(
       `/v1/admin/acquisitions/export.csv?${query.toString()}`,
       'playtives-user-ownerships.csv',

@@ -27,6 +27,8 @@ type RichMarkdownEditorProps = Readonly<{
   onChange: (value: string) => void;
   onUploadImage: (file: File) => Promise<string | null>;
   uploading: boolean;
+  allowVideo?: boolean;
+  contentLabel?: string;
 }>;
 
 function escapeHtml(value: string): string {
@@ -319,6 +321,8 @@ export function RichMarkdownEditor({
   onChange,
   onUploadImage,
   uploading,
+  allowVideo = true,
+  contentLabel = 'Article',
 }: RichMarkdownEditorProps): React.JSX.Element {
   const editor = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
@@ -334,7 +338,7 @@ export function RichMarkdownEditor({
     document.querySelectorAll('script, style, iframe, object, embed, form, svg').forEach((node) => node.remove());
     const converted = serializeEditor(document.body);
     if (!converted) {
-      window.alert('Enter article HTML with text, headings, images, links, lists, or tables.');
+      window.alert('Enter HTML with text, headings, images, links, lists, or tables.');
       return;
     }
     onChange(converted);
@@ -546,15 +550,15 @@ export function RichMarkdownEditor({
       </div>
       {showHtmlImport ? (
         <div className="grid gap-3 border-b bg-surface/40 p-4">
-          <label htmlFor="article-html-import" className="text-sm font-semibold">Paste article HTML</label>
+          <label htmlFor="article-html-import" className="text-sm font-semibold">Paste HTML</label>
           <textarea id="article-html-import" value={htmlSource} onChange={(event) => setHtmlSource(event.target.value)} rows={12} spellCheck={false} placeholder="<h2>Heading</h2><table><tr><th>Column</th></tr><tr><td>Value</td></tr></table>" className="w-full resize-y rounded-lg border bg-background p-3 font-mono text-sm outline-none focus:ring-2 focus:ring-brand/30" />
-          <p className="text-xs text-muted-foreground">Import replaces the current article body. Supported formatting is converted to the saved article format; scripts, embeds, and custom styling are not imported.</p>
-          <button type="button" onClick={importHtml} disabled={!htmlSource.trim()} className="w-fit rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-50">Replace body with HTML</button>
+          <p className="text-xs text-muted-foreground">Import replaces the current body. Supported formatting is converted to Markdown; scripts, embeds, and custom styling are not imported.</p>
+          <button type="button" onClick={importHtml} disabled={!htmlSource.trim()} className="w-fit rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-50">Import HTML</button>
         </div>
       ) : null}
       <div
         role="toolbar"
-        aria-label="Article formatting"
+        aria-label={`${contentLabel} formatting`}
         className="flex flex-wrap items-center gap-1 border-b bg-surface/80 px-3 py-2"
       >
         {toolbarButton('Bold', <Bold className="size-4" />, () => runCommand('bold'))}
@@ -613,7 +617,7 @@ export function RichMarkdownEditor({
         )}
         <span className="mx-1 h-6 border-l" aria-hidden="true" />
         {toolbarButton('Add link', <Link2 className="size-4" />, addLink)}
-        {toolbarButton('Insert YouTube video', <Video className="size-4" />, addYoutubeVideo)}
+        {allowVideo ? toolbarButton('Insert YouTube video', <Video className="size-4" />, addYoutubeVideo) : null}
         {toolbarButton(
           uploading ? 'Uploading image' : 'Insert image',
           <ImagePlus className="size-4" />,
@@ -633,7 +637,7 @@ export function RichMarkdownEditor({
           }}
         />
         <span className="ml-auto hidden pr-2 text-xs text-muted-foreground md:inline">
-          {uploading ? 'Uploading image…' : 'Your article is saved as formatted content'}
+          {uploading ? 'Uploading image…' : 'Formatted content is saved as Markdown'}
         </span>
       </div>
       <div
@@ -641,9 +645,9 @@ export function RichMarkdownEditor({
         contentEditable
         suppressContentEditableWarning
         role="textbox"
-        aria-label="Article body"
+        aria-label={`${contentLabel} body`}
         aria-multiline="true"
-        data-placeholder="Start writing your article…"
+        data-placeholder={`Start writing your ${contentLabel.toLowerCase()}…`}
         onInput={commit}
         onPaste={(event) => {
           event.preventDefault();
