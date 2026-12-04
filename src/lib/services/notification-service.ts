@@ -5,7 +5,8 @@ export type NotificationAudience =
   | 'collective-members'
   | 'opportunity-subscribers'
   | 'kyc-incomplete'
-  | 'specific-members';
+  | 'specific-members'
+  | 'csv-emails';
 export type NotificationChannel = 'inApp' | 'email';
 
 export type NotificationCampaignInput = Readonly<{
@@ -14,19 +15,24 @@ export type NotificationCampaignInput = Readonly<{
   reason: string;
   title: string;
   message: string;
+  messageFormat?: 'TEXT' | 'MARKDOWN';
   opportunityId?: string;
   specificEmails?: string[];
+  csvEmails?: string[];
 }>;
 
 export type NotificationPreview = Readonly<{
   recipientCount: number;
+  inAppRecipientCount: number;
+  emailRecipientCount: number;
+  csvPreview: { email: string; type: 'registered' | 'external' | 'skipped'; included: boolean }[];
   unmatchedSpecificEmails: string[];
 }>;
 
 export type NotificationSendResult = NotificationPreview &
   Readonly<{
     id: string;
-    status: 'COMPLETED' | 'PARTIAL' | 'FAILED';
+    status: 'PROCESSING' | 'COMPLETED' | 'PARTIAL' | 'FAILED';
     inAppDeliveredCount: number;
     emailDeliveredCount: number;
     emailFailedCount: number;
@@ -49,8 +55,13 @@ export type NotificationCampaign = Readonly<{
 }>;
 
 export const notificationService = {
+  uploadImage: (file: File) => {
+    const body = new FormData();
+    body.append('image', file);
+    return api<{ imageUrl: string }>('/v1/admin/notifications/image', { method: 'POST', body });
+  },
   previewEmail: (input: NotificationCampaignInput) =>
-    api<{ html: string }>('/v1/admin/notifications/preview-email', {
+    api<{ html: string; messageHtml: string | null }>('/v1/admin/notifications/preview-email', {
       method: 'POST',
       body: JSON.stringify(input),
     }),

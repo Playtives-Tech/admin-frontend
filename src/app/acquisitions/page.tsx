@@ -38,6 +38,9 @@ export default function AcquisitionsPage(): React.JSX.Element {
   const [memberSearch, setMemberSearch] = useState('');
   const [opportunityId, setOpportunityId] = useState('all');
   const [status, setStatus] = useState<'all' | AdminAcquisition['status']>('all');
+  const [classification, setClassification] = useState<'all' | 'genuine' | 'internal'>('genuine');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [range, setRange] = useState<AdminDateRange>(defaultAdminDateRange);
   const [selected, setSelected] = useState<AdminAcquisition | null>(null);
   const [reason, setReason] = useState('');
@@ -70,9 +73,13 @@ export default function AcquisitionsPage(): React.JSX.Element {
     return (
       matchesMember &&
       (opportunityId === 'all' || item.opportunityId._id === opportunityId) &&
-      (status === 'all' || item.status === status)
+      (status === 'all' || item.status === status) &&
+      (classification === 'all' ||
+        (classification === 'internal' ? item.isFake === true : item.isFake !== true))
     );
   });
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(visible.length / pageSize)));
+  const pageStart = (currentPage - 1) * pageSize;
   const totalExpected = visible.reduce(
     (total, item) =>
       total +
@@ -86,14 +93,33 @@ export default function AcquisitionsPage(): React.JSX.Element {
   const activeAmount = visible.reduce(
     (total, item) =>
       total +
-      (item.isFake || item.status === 'REVERSED' || item.status === 'REVERSING' ? 0 : item.amountMinorUnits),
+      (item.isFake || item.status === 'REVERSED' || item.status === 'REVERSING'
+        ? 0
+        : item.amountMinorUnits),
     0,
   );
   const currentOwnershipCount = visible.filter(
     (item) => !item.isFake && item.status !== 'REVERSED' && item.status !== 'REVERSING',
   ).length;
-  const internalInvested = visible.reduce((total, item) => total + (item.isFake && item.status !== 'REVERSED' && item.status !== 'REVERSING' ? item.amountMinorUnits : 0), 0);
-  const internalProjected = visible.reduce((total, item) => total + (item.isFake && item.status !== 'REVERSED' && item.status !== 'REVERSING' && !hasVariableProjectedDistribution(item) ? projectedReturnForAcquisition(item) : 0), 0);
+  const internalInvested = visible.reduce(
+    (total, item) =>
+      total +
+      (item.isFake && item.status !== 'REVERSED' && item.status !== 'REVERSING'
+        ? item.amountMinorUnits
+        : 0),
+    0,
+  );
+  const internalProjected = visible.reduce(
+    (total, item) =>
+      total +
+      (item.isFake &&
+      item.status !== 'REVERSED' &&
+      item.status !== 'REVERSING' &&
+      !hasVariableProjectedDistribution(item)
+        ? projectedReturnForAcquisition(item)
+        : 0),
+    0,
+  );
 
   const reverseOwnership = async (): Promise<void> => {
     if (!selected || reason.trim().length < 3 || !walletAction) return;
@@ -118,21 +144,30 @@ export default function AcquisitionsPage(): React.JSX.Element {
 
   const changeClassification = async (item: AdminAcquisition) => {
     const isInternal = !item.isFake;
-    const reason = window.prompt(
-      `Reason for marking this ownership as ${isInternal ? 'Internal' : 'genuine'}? This changes reporting and future payout eligibility, not existing wallet balances.`,
-    )?.trim();
+    const reason = window
+      .prompt(
+        `Reason for marking this ownership as ${isInternal ? 'Internal' : 'genuine'}? This changes reporting and future payout eligibility, not existing wallet balances.`,
+      )
+      ?.trim();
     if (reason === undefined) return;
     if (reason.length < 10) {
       notify.error('Enter a reason of at least 10 characters');
       return;
     }
-    if (!window.confirm(`Confirm: mark ${item.opportunityId.title} for ${item.userId.name} as ${isInternal ? 'Internal (no payouts)' : 'genuine (payout eligible)'}?`)) return;
+    if (
+      !window.confirm(
+        `Confirm: mark ${item.opportunityId.title} for ${item.userId.name} as ${isInternal ? 'Internal (no payouts)' : 'genuine (payout eligible)'}?`,
+      )
+    )
+      return;
     try {
       await acquisitionService.reclassify(item._id, { isInternal, reason });
       setItems(await acquisitionService.list(range));
       notify.success('Ownership classification updated');
     } catch (error) {
-      notify.error(error instanceof Error ? error.message : 'Could not update ownership classification');
+      notify.error(
+        error instanceof Error ? error.message : 'Could not update ownership classification',
+      );
     }
   };
 
@@ -143,7 +178,13 @@ export default function AcquisitionsPage(): React.JSX.Element {
     >
       <div className="mx-auto max-w-[92rem] space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <DateRangeFilter value={range} onChange={setRange} />
+          <DateRangeFilter
+            value={range}
+            onChange={(nextRange) => {
+              setPage(1);
+              setRange(nextRange);
+            }}
+          />
           <button
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border bg-background px-4 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:opacity-60"
             disabled={isExporting}
@@ -154,7 +195,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
               }
               setIsExporting(true);
               void acquisitionService
-                .exportCsv({ range, search: memberSearch, opportunityId, status })
+                .exportCsv({ range, search: memberSearch, opportunityId, status, classification })
                 .then(() => notify.success('Ownership CSV download started.'))
                 .catch((error: unknown) =>
                   notify.error(
@@ -166,7 +207,9 @@ export default function AcquisitionsPage(): React.JSX.Element {
             type="button"
           >
             <MdDownload className="size-4" />
-            {isExporting ? 'Preparing CSV…' : 'Download CSV'}
+            {isExporting
+              ? 'Preparing CSV…'
+              : `Export ${classification === 'all' ? 'all' : classification} CSV`}
           </button>
         </div>
         <section className="app-surface flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -179,14 +222,20 @@ export default function AcquisitionsPage(): React.JSX.Element {
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               value={memberSearch}
-              onChange={(event) => setMemberSearch(event.target.value)}
+              onChange={(event) => {
+                setPage(1);
+                setMemberSearch(event.target.value);
+              }}
               placeholder="Search member name or email"
               aria-label="Search member name or email"
               className="h-9 min-w-56 rounded-lg border bg-background px-3 text-xs outline-none placeholder:text-muted-foreground focus:border-brand focus:ring-1 focus:ring-brand"
             />
             <select
               value={opportunityId}
-              onChange={(event) => setOpportunityId(event.target.value)}
+              onChange={(event) => {
+                setPage(1);
+                setOpportunityId(event.target.value);
+              }}
               aria-label="Filter by opportunity"
               className="h-9 min-w-52 rounded-lg border bg-background px-3 text-xs outline-none focus:border-brand focus:ring-1 focus:ring-brand"
             >
@@ -199,9 +248,10 @@ export default function AcquisitionsPage(): React.JSX.Element {
             </select>
             <select
               value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as 'all' | AdminAcquisition['status'])
-              }
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value as 'all' | AdminAcquisition['status']);
+              }}
               className="h-9 min-w-40 rounded-lg border bg-background px-3 text-xs outline-none focus:border-brand focus:ring-1 focus:ring-brand"
             >
               <option value="all">All statuses</option>
@@ -210,6 +260,19 @@ export default function AcquisitionsPage(): React.JSX.Element {
               <option value="CANCELLED">Cancelled</option>
               <option value="REVERSING">Reversing</option>
               <option value="REVERSED">Reversed</option>
+            </select>
+            <select
+              value={classification}
+              onChange={(event) => {
+                setPage(1);
+                setClassification(event.target.value as 'all' | 'genuine' | 'internal');
+              }}
+              aria-label="Filter by classification"
+              className="h-9 min-w-40 rounded-lg border bg-background px-3 text-xs outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+            >
+              <option value="genuine">Genuine only</option>
+              <option value="internal">Internal only</option>
+              <option value="all">All classifications</option>
             </select>
           </div>
         </section>
@@ -248,7 +311,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {visible.map((item) => {
+              {visible.slice(pageStart, pageStart + pageSize).map((item) => {
                 return (
                   <tr key={item._id} className="hover:bg-muted/20">
                     <td className="px-4 py-3">
@@ -266,7 +329,11 @@ export default function AcquisitionsPage(): React.JSX.Element {
                           ? 'Admin assigned'
                           : 'Wallet purchase'}
                       </p>
-                      {item.isFake ? <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Internal · no payout</span> : null}
+                      {item.isFake ? (
+                        <span className="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          Internal · no payout
+                        </span>
+                      ) : null}
                       {item.assignmentReference ? (
                         <p className="mt-0.5 text-[11px] text-muted-foreground">
                           {item.assignmentReference}
@@ -298,43 +365,47 @@ export default function AcquisitionsPage(): React.JSX.Element {
                     </td>
                     <td className="min-w-56 px-4 py-3">
                       <div className="flex flex-nowrap items-center gap-3 whitespace-nowrap">
-                      {isSuperAdmin && (item.status === 'ACTIVE' || item.status === 'COMPLETED') ? (
-                        <button
-                          type="button"
-                          disabled={!item.canReclassify}
-                          title={item.reclassificationBlockedReason ?? 'Change admin classification'}
-                          onClick={() => void changeClassification(item)}
-                          className="shrink-0 font-semibold text-brand disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          Mark {item.isFake ? 'genuine' : 'Internal'}
-                        </button>
-                      ) : null}
-                      {isSuperAdmin && (item.status === 'ACTIVE' || item.status === 'COMPLETED') ? (
-                        <button
-                          type="button"
-                          disabled={!item.canReverse}
-                          title={item.reversalBlockedReason ?? 'Reverse this ownership'}
-                          onClick={() => {
-                            if (!item.canReverse) return;
-                            setSelected(item);
-                            setReason('');
-                            setWalletAction(null);
-                          }}
-                          className="shrink-0 rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:border-muted disabled:bg-muted/40 disabled:text-muted-foreground dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30"
-                        >
-                          {item.canReverse ? 'Reverse' : 'Processed'}
-                        </button>
-                      ) : item.status === 'REVERSED' ? (
-                        <span className="text-[11px] text-muted-foreground">
-                          {item.refundedMinorUnits
-                            ? `${money(item.refundedMinorUnits)} refunded`
-                            : item.reversalWalletAction === 'DO_NOT_CREDIT'
-                              ? 'Units restored · no wallet credit'
-                              : 'Units restored'}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
+                        {isSuperAdmin &&
+                        (item.status === 'ACTIVE' || item.status === 'COMPLETED') ? (
+                          <button
+                            type="button"
+                            disabled={!item.canReclassify}
+                            title={
+                              item.reclassificationBlockedReason ?? 'Change admin classification'
+                            }
+                            onClick={() => void changeClassification(item)}
+                            className="shrink-0 font-semibold text-brand disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Mark {item.isFake ? 'genuine' : 'Internal'}
+                          </button>
+                        ) : null}
+                        {isSuperAdmin &&
+                        (item.status === 'ACTIVE' || item.status === 'COMPLETED') ? (
+                          <button
+                            type="button"
+                            disabled={!item.canReverse}
+                            title={item.reversalBlockedReason ?? 'Reverse this ownership'}
+                            onClick={() => {
+                              if (!item.canReverse) return;
+                              setSelected(item);
+                              setReason('');
+                              setWalletAction(null);
+                            }}
+                            className="shrink-0 rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:border-muted disabled:bg-muted/40 disabled:text-muted-foreground dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30"
+                          >
+                            {item.canReverse ? 'Reverse' : 'Processed'}
+                          </button>
+                        ) : item.status === 'REVERSED' ? (
+                          <span className="text-[11px] text-muted-foreground">
+                            {item.refundedMinorUnits
+                              ? `${money(item.refundedMinorUnits)} refunded`
+                              : item.reversalWalletAction === 'DO_NOT_CREDIT'
+                                ? 'Units restored · no wallet credit'
+                                : 'Units restored'}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -350,6 +421,34 @@ export default function AcquisitionsPage(): React.JSX.Element {
             </tbody>
           </table>
         </section>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+          <span>
+            {visible.length === 0
+              ? '0 results'
+              : `${pageStart + 1}–${Math.min(pageStart + pageSize, visible.length)} of ${visible.length}`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+              className="rounded-lg border px-3 py-2 font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="min-w-14 text-center">
+              {currentPage} / {Math.max(1, Math.ceil(visible.length / pageSize))}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage * pageSize >= visible.length}
+              onClick={() => setPage(currentPage + 1)}
+              className="rounded-lg border px-3 py-2 font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
         {selected ? (
           <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
             <section

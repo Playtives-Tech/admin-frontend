@@ -21,6 +21,8 @@ import {
 } from '@/lib/services/opportunity-service';
 import { ExecutionProgressPanel } from './execution-progress-panel';
 import { OpportunityUpdatesPanel } from './opportunity-updates-panel';
+import { PfrePricingPanel } from './pfre-pricing-panel';
+import type { PfreTerms } from '@/lib/services/opportunity-service';
 
 type FormState = {
   title: string;
@@ -171,15 +173,15 @@ const money = (minor: number) =>
 const numberOrUndefined = (value: string) => (value === '' ? undefined : Number(value));
 const draftStoragePrefix = 'playtives-admin:opportunity-editor-draft:';
 
-type StoredDraft = { form: FormState; baseRevision?: number };
+type StoredDraft = { form: FormState; baseRevision?: number; pendingPricing?: PfreTerms | null };
 
 function readDraft(key: string): StoredDraft | null {
   try {
     const stored = window.localStorage.getItem(key);
     if (!stored) return null;
-    const parsed = JSON.parse(stored) as { form?: FormState; baseRevision?: number };
+    const parsed = JSON.parse(stored) as StoredDraft;
     return parsed.form && typeof parsed.form === 'object'
-      ? { form: { ...emptyForm, ...parsed.form }, baseRevision: parsed.baseRevision }
+      ? { form: { ...emptyForm, ...parsed.form }, baseRevision: parsed.baseRevision, pendingPricing: parsed.pendingPricing ?? null }
       : null;
   } catch {
     return null;
@@ -298,6 +300,7 @@ export function OpportunityEditor({
   const [uploading, setUploading] = useState(false);
   const [revision, setRevision] = useState(1);
   const [loadedOpportunity, setLoadedOpportunity] = useState<Opportunity | null>(null);
+  const [pendingPricing, setPendingPricing] = useState<PfreTerms | null>(null);
   const [currentStatus, setCurrentStatus] = useState<
     'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED'
   >('DRAFT');
@@ -334,6 +337,7 @@ export function OpportunityEditor({
               },
             );
             if (draft) notify.info('Restored your local opportunity draft.');
+            if (draft?.pendingPricing) setPendingPricing(draft.pendingPricing);
           })
           .catch((error: unknown) =>
             notify.error(error instanceof Error ? error.message : 'Unable to copy opportunity'),
@@ -346,6 +350,7 @@ export function OpportunityEditor({
       }
       if (draft) {
         setForm({ ...draft.form, historicalOnly: historicalMode });
+        if (draft.pendingPricing) setPendingPricing(draft.pendingPricing);
         setIsDirty(true);
         notify.info('Restored your local opportunity draft.');
       }
@@ -387,11 +392,12 @@ export function OpportunityEditor({
       draftKey,
       JSON.stringify({
         form,
+        pendingPricing,
         baseRevision: opportunityId ? revision : undefined,
         savedAt: new Date().toISOString(),
       }),
     );
-  }, [draftKey, draftReady, form, isDirty, opportunityId, revision]);
+  }, [draftKey, draftReady, form, isDirty, opportunityId, pendingPricing, revision]);
 
   const projection = useMemo(() => {
     const principal = Math.round((Number(form.price) || 0) * 100);
@@ -514,6 +520,8 @@ export function OpportunityEditor({
   });
 
   async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED') {
+    if (!opportunityId && pendingPricing && status !== 'DRAFT')
+      return notify.error('Save this opportunity as a draft before submitting or publishing pricing.');
     if (!form.title.trim() || !form.category.trim() || !form.summary.trim())
       return notify.error('Title, category and summary are required.');
     if (
@@ -575,8 +583,23 @@ export function OpportunityEditor({
     }
     setSaving(true);
     try {
+      if (!opportunityId && pendingPricing) {
+        await opportunityService.pricingPreview(pendingPricing);
+        if (pendingPricing.capitalPerUnitNaira !== Number(form.price) || pendingPricing.memberUnits !== Number(form.totalUnits))
+          throw new Error('Pricing capital and member units must match the opportunity form.');
+      }
       if (opportunityId) await opportunityService.update(opportunityId, revision, payload(status));
-      else await opportunityService.create(payload(status));
+      else {
+        const created = await opportunityService.create(payload(status));
+        if (pendingPricing) {
+          try {
+            await opportunityService.pricingSaveDraft(created._id, pendingPricing);
+          } catch (error) {
+            router.push(`/opportunities/${created._id}`);
+            throw new Error(`Opportunity draft was created, but pricing was not saved: ${error instanceof Error ? error.message : 'unknown error'}. Open the draft to finish pricing.`);
+          }
+        }
+      }
       // Prevent a queued persistence effect from recreating the just-saved draft
       // before navigation completes (more visible on slower production networks).
       suppressDraftPersistence.current = true;
@@ -736,6 +759,7 @@ export function OpportunityEditor({
         ) : null}
         <div className="mx-auto grid max-w-6xl items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.62fr)]">
           <div className="grid gap-4">
+            {!form.historicalOnly && (!loadedOpportunity || !loadedOpportunity.historicalOnly) ? <PfrePricingPanel opportunityId={opportunityId} opportunityStatus={currentStatus} seed={{ priceNaira: Number(form.price) || 0, memberUnits: Number(form.totalUnits) || 0, minimumUnits: Number(form.minimumUnits) || 1, maximumUnitsPerMember: form.maximumUnitsPerMember ? Number(form.maximumUnitsPerMember) : null }} pendingTerms={pendingPricing} isSuperAdmin={isSuperAdmin} onPendingChange={(terms) => { setPendingPricing(terms); setIsDirty(true); }} /> : null}
             {/* Historical owner-only creation is paused; keep the form state and backend support.
             <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
               <label className="flex items-center gap-3 font-semibold">

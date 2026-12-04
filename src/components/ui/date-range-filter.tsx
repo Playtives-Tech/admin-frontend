@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 const options: ReadonlyArray<
   Readonly<{ value: Exclude<DateRangePreset, 'custom'>; label: string }>
 > = [
+  { value: 'all', label: 'All time' },
   { value: '1m', label: 'Last month' },
   { value: '3m', label: '3 months' },
   { value: '6m', label: '6 months' },
@@ -14,13 +15,15 @@ const options: ReadonlyArray<
 export function DateRangeFilter({
   value,
   onChange,
+  showAllTime = true,
 }: {
   value: AdminDateRange;
   onChange: (value: AdminDateRange) => void;
+  showAllTime?: boolean;
 }): React.JSX.Element {
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5" aria-label="Date range">
-      {options.map((option) => (
+      {options.filter((option) => showAllTime || option.value !== 'all').map((option) => (
         <button
           key={option.value}
           onClick={() => onChange({ preset: option.value })}
