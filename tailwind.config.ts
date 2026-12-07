@@ -11,6 +11,7 @@ const config: Config = {
     extend: {
       colors: {
         background: 'hsl(var(--background))',
+        card: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         surface: 'hsl(var(--surface))',
         muted: 'hsl(var(--muted))',

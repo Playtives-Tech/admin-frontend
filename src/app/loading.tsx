@@ -1,9 +1,17 @@
+import { DashboardShell } from '@/components/dashboard/shell';
+
 export default function Loading(): React.JSX.Element {
   return (
-    <main className="container min-h-screen py-8">
-      <div className="h-7 w-28 animate-pulse rounded bg-muted" />
-      <div className="mt-32 h-16 max-w-3xl animate-pulse rounded bg-muted" />
-      <div className="mt-5 h-6 max-w-xl animate-pulse rounded bg-muted" />
-    </main>
+    <DashboardShell title="Loading section">
+      <div role="status" aria-label="Loading section" className="space-y-5">
+        <div className="h-7 w-44 animate-pulse rounded-lg bg-muted" />
+        <div className="h-24 w-full animate-pulse rounded-2xl bg-muted" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="h-36 animate-pulse rounded-2xl bg-muted" />
+          <div className="h-36 animate-pulse rounded-2xl bg-muted" />
+          <div className="h-36 animate-pulse rounded-2xl bg-muted" />
+        </div>
+      </div>
+    </DashboardShell>
   );
 }

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { CheckCircle2, Clock3, Search, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
 import { notify } from '@/lib/notify';
 import {
   getParticipationAccessRequests,
@@ -39,6 +40,7 @@ export default function ParticipationRequestsPage(): React.JSX.Element {
         .some((value) => String(value).toLowerCase().includes(query)),
     );
   }, [items, search]);
+  const pagination = usePageSlice(visible, 10, `${filter}:${search}`);
 
   const openReview = (
     request: ParticipationAccessRequest,
@@ -57,7 +59,9 @@ export default function ParticipationRequestsPage(): React.JSX.Element {
         decision,
         note: note.trim() || undefined,
       });
-      notify.success(decision === 'APPROVED' ? 'Participation access approved' : 'Request rejected');
+      notify.success(
+        decision === 'APPROVED' ? 'Participation access approved' : 'Request rejected',
+      );
       setReviewing(null);
       load();
     } catch (error) {
@@ -110,7 +114,7 @@ export default function ParticipationRequestsPage(): React.JSX.Element {
             </div>
           ) : (
             <div className="divide-y">
-              {visible.map((item) => (
+              {pagination.pageItems.map((item) => (
                 <article
                   key={item._id}
                   className="grid gap-4 px-5 py-5 lg:grid-cols-[1.1fr_.8fr_1fr_auto] lg:items-center"
@@ -171,6 +175,7 @@ export default function ParticipationRequestsPage(): React.JSX.Element {
               ))}
             </div>
           )}
+          <ListPagination {...pagination} onPageChange={pagination.setPage} />
         </section>
       </div>
 
@@ -225,7 +230,11 @@ export default function ParticipationRequestsPage(): React.JSX.Element {
   );
 }
 
-function StatusBadge({ status }: { status: ParticipationAccessRequest['status'] }): React.JSX.Element {
+function StatusBadge({
+  status,
+}: {
+  status: ParticipationAccessRequest['status'];
+}): React.JSX.Element {
   const icon =
     status === 'APPROVED' ? (
       <CheckCircle2 className="size-3.5" />
