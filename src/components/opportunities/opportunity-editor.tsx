@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { MdChevronRight, MdDeleteOutline, MdFileUpload } from 'react-icons/md';
 import {
   CalendarDays,
+  ArrowLeft,
   CircleHelp,
   ClipboardList,
   Eye,
@@ -719,10 +720,18 @@ export function OpportunityEditor({
       <div className="mx-auto max-w-6xl space-y-5">
         <div className="rounded-2xl border bg-background/95 p-4 shadow-sm backdrop-blur xl:sticky xl:top-[68px] xl:z-20">
           <div>
-            <nav className="mb-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-              <Link href="/opportunities">Opportunities</Link>
-              <MdChevronRight />
-              <span>{opportunityId ? 'Edit' : 'New'}</span>
+            <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-xs">
+              <Link
+                href="/opportunities"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-brand/25 bg-brand/5 px-2.5 py-1 font-semibold text-brand transition-colors hover:border-brand/40 hover:bg-brand/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <ArrowLeft aria-hidden="true" className="size-3.5" />
+                Opportunities
+              </Link>
+              <MdChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+              <span aria-current="page" className="font-medium text-foreground">
+                {opportunityId ? 'Edit' : 'New'}
+              </span>
             </nav>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">

@@ -20,12 +20,12 @@ import {
   type MaturityPayout,
   type MaturityPayoutStatus,
   type PayoutDetail,
-  type UpcomingPayout,
 } from '@/lib/services/payout-service';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { ActionPending } from '@/components/ui/action-pending';
 import { defaultAdminDateRange, type AdminDateRange } from '@/lib/date-range';
 import { MonthlyDistributionPanel } from '@/components/payouts/monthly-distribution-panel';
+import { UpcomingOpportunityPanel } from '@/components/payouts/upcoming-opportunity-panel';
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-NG', {
@@ -42,10 +42,6 @@ export default function PayoutsPage(): React.JSX.Element {
   const [items, setItems] = useState<MaturityPayout[]>([]);
   const [status, setStatus] = useState<'ALL' | MaturityPayoutStatus>('ALL');
   const [tab, setTab] = useState<'MONTHLY' | 'PRINCIPAL' | 'UPCOMING'>('MONTHLY');
-  const [upcoming, setUpcoming] = useState<UpcomingPayout[]>([]);
-  const [upcomingPage, setUpcomingPage] = useState(1);
-  const [upcomingTotal, setUpcomingTotal] = useState(0);
-  const [upcomingPages, setUpcomingPages] = useState(1);
   const [page, setPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -69,16 +65,6 @@ export default function PayoutsPage(): React.JSX.Element {
   useEffect(() => {
     setPage(1);
   }, [range, status]);
-  useEffect(() => {
-    if (tab !== 'UPCOMING') return;
-    void payoutService.upcoming(upcomingPage)
-      .then((response) => {
-        setUpcoming(response.items);
-        setUpcomingTotal(response.pagination.totalItems);
-        setUpcomingPages(response.pagination.totalPages);
-      })
-      .catch(() => notify.error('Could not load upcoming payouts'));
-  }, [tab, upcomingPage, distributionRefreshKey]);
   const open = async (id: string) => {
     setLoadingDetail(true);
     setNote('');
@@ -176,74 +162,33 @@ export default function PayoutsPage(): React.JSX.Element {
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {isSuperAdmin ? <button
-              type="button"
-              onClick={() => void processDue()}
-              disabled={processingDue}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold text-brand-foreground transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
-              title="Scan ownerships due now and prepare them for admin review. This does not credit wallets."
-            >
-              <MdRefresh className={`size-4 ${processingDue ? 'animate-spin' : ''}`} />
-              {processingDue ? 'Processing due payouts…' : 'Process due payouts'}
-            </button> : null}
+            {isSuperAdmin ? (
+              <button
+                type="button"
+                onClick={() => void processDue()}
+                disabled={processingDue}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-3.5 py-2 text-sm font-semibold text-brand-foreground transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                title="Scan ownerships due now and prepare them for admin review. This does not credit wallets."
+              >
+                <MdRefresh className={`size-4 ${processingDue ? 'animate-spin' : ''}`} />
+                {processingDue ? 'Processing due payouts…' : 'Process due payouts'}
+              </button>
+            ) : null}
             {tab !== 'UPCOMING' ? <DateRangeFilter value={range} onChange={setRange} /> : null}
           </div>
         </div>
         {tab === 'MONTHLY' ? (
           <MonthlyDistributionPanel key={distributionRefreshKey} range={range} />
         ) : tab === 'UPCOMING' ? (
-          <section className="app-surface overflow-hidden rounded-2xl border">
-            <div className="border-b p-5">
-              <h2 className="font-sans text-xl font-semibold">Upcoming ownership payout (s)</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Scheduled dates for active, non-Internal ownerships. Estimates are not approved payouts or wallet credits. Overdue dates remain here until processed.
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-muted/30">
-                  <tr>
-                    {['Due date', 'Member', 'Opportunity', 'Cycle', 'Capital', 'Indicative return', 'Treatment'].map((label) => (
-                      <th key={label} className="px-4 py-3 font-semibold text-muted-foreground">{label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {upcoming.map((item) => (
-                    <tr key={item._id}>
-                      <td className="px-4 py-3 font-medium">
-                        {date(item.nextAccrualAt)}
-                        {new Date(item.nextAccrualAt).getTime() < Date.now() ? <span className="ml-2 text-amber-700">Overdue</span> : null}
-                      </td>
-                      <td className="px-4 py-3"><span className="font-medium">{item.userId?.name ?? 'Unknown member'}</span><br /><span className="text-xs text-muted-foreground">{item.userId?.email ?? '—'}</span></td>
-                      <td className="px-4 py-3">{item.opportunityId?.title ?? 'Unknown opportunity'}</td>
-                      <td className="px-4 py-3">{item.nextCycle} of {item.scheduledReturnCycles}</td>
-                      <td className="px-4 py-3">{money(item.investmentCapitalMinorUnits)}</td>
-                      <td className="px-4 py-3">{item.estimatedReturnMinorUnits == null ? 'Not available' : money(item.estimatedReturnMinorUnits)}{item.estimatedReturnMinorUnits != null ? <span className="block text-xs text-muted-foreground">{item.projectedReturnRatePercent}% projected</span> : null}</td>
-                      <td className="px-4 py-3">{item.rolloverElection === 'COMPOUND' || (item.rolloverElection == null && item.rolloverCompoundsReturns) ? 'Rollover' : 'Pay to wallet'}</td>
-                    </tr>
-                  ))}
-                  {upcoming.length === 0 ? <tr><td colSpan={7} className="p-10 text-center text-muted-foreground">No active ownership payouts are scheduled.</td></tr> : null}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
-              <span>{upcomingTotal} scheduled ownership{upcomingTotal === 1 ? '' : 's'}</span>
-              <div className="flex items-center gap-2">
-                <button disabled={upcomingPage <= 1} onClick={() => setUpcomingPage((current) => current - 1)} className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"><MdChevronLeft /></button>
-                <span>Page {upcomingPage} of {upcomingPages}</span>
-                <button disabled={upcomingPage >= upcomingPages} onClick={() => setUpcomingPage((current) => current + 1)} className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"><MdChevronRight /></button>
-              </div>
-            </div>
-          </section>
+          <UpcomingOpportunityPanel key={distributionRefreshKey} />
         ) : (
           <>
             <div className="pt-2">
               <p className="text-xs font-bold uppercase tracking-wider text-brand">
                 Capital returns
               </p>
-              <h2 className="mt-1 font-sans text-xl font-semibold">Principal payout review</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <h2 className="mt-1 font-sans text-base font-semibold">Principal payout review</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
                 Approve the final principal return separately once a fixed-term ownership completes.
               </p>
             </div>
@@ -275,14 +220,14 @@ export default function PayoutsPage(): React.JSX.Element {
                 <button
                   key={value}
                   onClick={() => setStatus(value)}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold ${status === value ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground'}`}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold ${status === value ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground'}`}
                 >
                   {value}
                 </button>
               ))}
             </div>
             <div className="app-surface overflow-x-auto rounded-2xl border">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-xs">
                 <thead className="border-b bg-muted/30">
                   <tr>
                     {[
@@ -295,7 +240,10 @@ export default function PayoutsPage(): React.JSX.Element {
                       'Status',
                       'Review',
                     ].map((label) => (
-                      <th key={label} className="px-4 py-4 font-semibold text-muted-foreground">
+                      <th
+                        key={label}
+                        className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
+                      >
                         {label}
                       </th>
                     ))}
@@ -304,19 +252,21 @@ export default function PayoutsPage(): React.JSX.Element {
                 <tbody className="divide-y">
                   {items.map((item) => (
                     <tr key={item._id}>
-                      <td className="px-4 py-4">
+                      <td className="px-4 py-3">
                         <p className="font-medium">{item.userId.name}</p>
-                        <p className="text-xs text-muted-foreground">{item.userId.email}</p>
+                        <p className="text-[11px] text-muted-foreground">{item.userId.email}</p>
                       </td>
-                      <td className="px-4 py-4">{item.opportunityId.title}</td>
-                      <td className="px-4 py-4">{item.ownershipId.units}</td>
-                      <td className="px-4 py-4">{money(item.principalMinorUnits)}</td>
-                      <td className="px-4 py-4 text-brand">{money(item.returnMinorUnits)}</td>
-                      <td className="px-4 py-4 font-semibold">
+                      <td className="px-4 py-3">{item.opportunityId.title}</td>
+                      <td className="px-4 py-3">{item.ownershipId.units}</td>
+                      <td className="px-4 py-3 tabular-nums">{money(item.principalMinorUnits)}</td>
+                      <td className="px-4 py-3 tabular-nums text-brand">
+                        {money(item.returnMinorUnits)}
+                      </td>
+                      <td className="px-4 py-3 font-semibold tabular-nums">
                         {money(item.actualPayoutMinorUnits ?? item.totalPayoutMinorUnits)}
                       </td>
-                      <td className="px-4 py-4">{item.status}</td>
-                      <td className="px-4 py-4">
+                      <td className="px-4 py-3">{item.status}</td>
+                      <td className="px-4 py-3">
                         <button
                           disabled={loadingDetail}
                           onClick={() => void open(item._id)}
@@ -597,23 +547,47 @@ function ReviewPanel({
                 placeholder="Optional approval note; required when rejecting"
                 className="min-h-24 w-full rounded-xl border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-brand"
               />
-              {isSuperAdmin ? <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
-                  disabled={busy}
-                  onClick={() => void review('REJECTED')}
-                  className="h-11 rounded-xl border font-semibold text-red-500 disabled:opacity-50"
-                >
-                  {reviewAction === 'REJECTED' ? <ActionPending label="Rejecting…" /> : 'Reject payout'}
-                </button>
-                <button
-                  disabled={busy || !(payout.preparedBy ?? payout.reviewedBy) || (payout.preparedBy ?? payout.reviewedBy) === actorId}
-                  onClick={() => void review('APPROVED')}
-                  className="h-11 rounded-xl bg-brand font-semibold text-brand-foreground disabled:opacity-50"
-                >
-                  {reviewAction === 'APPROVED' ? <ActionPending label="Approving payout…" /> : 'Approve and return principal'}
-                </button>
-              </div> : <p className="mt-4 text-sm text-muted-foreground">A super administrator reviews prepared payouts.</p>}
-              {isSuperAdmin && (!(payout.preparedBy ?? payout.reviewedBy) || (payout.preparedBy ?? payout.reviewedBy) === actorId) ? <p className="mt-2 text-xs text-muted-foreground">A different administrator must save the payout amount before approval.</p> : null}
+              {isSuperAdmin ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button
+                    disabled={busy}
+                    onClick={() => void review('REJECTED')}
+                    className="h-11 rounded-xl border font-semibold text-red-500 disabled:opacity-50"
+                  >
+                    {reviewAction === 'REJECTED' ? (
+                      <ActionPending label="Rejecting…" />
+                    ) : (
+                      'Reject payout'
+                    )}
+                  </button>
+                  <button
+                    disabled={
+                      busy ||
+                      !(payout.preparedBy ?? payout.reviewedBy) ||
+                      (payout.preparedBy ?? payout.reviewedBy) === actorId
+                    }
+                    onClick={() => void review('APPROVED')}
+                    className="h-11 rounded-xl bg-brand font-semibold text-brand-foreground disabled:opacity-50"
+                  >
+                    {reviewAction === 'APPROVED' ? (
+                      <ActionPending label="Approving payout…" />
+                    ) : (
+                      'Approve and return principal'
+                    )}
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  A super administrator reviews prepared payouts.
+                </p>
+              )}
+              {isSuperAdmin &&
+              (!(payout.preparedBy ?? payout.reviewedBy) ||
+                (payout.preparedBy ?? payout.reviewedBy) === actorId) ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  A different administrator must save the payout amount before approval.
+                </p>
+              ) : null}
             </Section>
           )}
         </div>
@@ -656,7 +630,7 @@ function Stat({
         <p className="text-xs font-bold uppercase tracking-wider">{label}</p>
         <Icon className="size-4" />
       </div>
-      <p className="mt-4 text-2xl font-semibold">{value}</p>
+      <p className="mt-3 break-words text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
