@@ -179,6 +179,17 @@ export default function OpportunitiesPage(): React.JSX.Element {
                         <p className="font-semibold">{item.availableUnits.toLocaleString()}</p>
                       </div>
                     </div>
+                    {!isClosed &&
+                    ((item.activeOwnershipCount ?? 0) > 0 ||
+                      (item.pendingOwnershipCount ?? 0) > 0 ||
+                      (item.unpaidCapitalCount ?? 0) > 0) ? (
+                      <p className="mt-3 text-[11px] font-medium text-amber-700">
+                        {(item.activeOwnershipCount ?? 0) + (item.pendingOwnershipCount ?? 0)} open positions
+                        {(item.unpaidCapitalCount ?? 0) > 0
+                          ? ` · ${item.unpaidCapitalCount} capital returns to approve`
+                          : ''}
+                      </p>
+                    ) : null}
                     <div
                       className={`mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs text-muted-foreground ${isClosed ? 'relative z-20 rounded-lg bg-background/90 px-2' : ''}`}
                     >

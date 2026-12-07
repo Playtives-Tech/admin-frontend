@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { MdChevronLeft, MdChevronRight, MdClose, MdVisibility } from 'react-icons/md';
+import { ArrowLeft } from 'lucide-react';
 import { notify } from '@/lib/notify';
 import { useAuth } from '@/components/providers/auth-provider';
 import { type AdminDateRange } from '@/lib/date-range';
@@ -9,7 +10,9 @@ import {
   distributionBatchService,
   type DistributionBatch,
   type DistributionBatchDetail,
+  type DistributionOpportunity,
 } from '@/lib/services/distribution-batch-service';
+import { PayoutOpportunityGroups, type PayoutGroupRow } from './payout-opportunity-groups';
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-NG', {
@@ -22,23 +25,59 @@ const date = (value: string) =>
 
 export function MonthlyDistributionPanel({ range }: { range: AdminDateRange }): React.JSX.Element {
   const [items, setItems] = useState<DistributionBatch[]>([]);
+  const [selectedOpportunity, setSelectedOpportunity] = useState<PayoutGroupRow | null>(null);
+  const [groups, setGroups] = useState<DistributionOpportunity[]>([]);
+  const [groupPage, setGroupPage] = useState(1);
+  const [groupTotal, setGroupTotal] = useState(0);
+  const [groupPages, setGroupPages] = useState(1);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+  const [groupRefresh, setGroupRefresh] = useState(0);
   const [page, setPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [detail, setDetail] = useState<DistributionBatchDetail>();
   const [loading, setLoading] = useState(false);
   const load = useCallback(async () => {
-    const response = await distributionBatchService.list(undefined, range, page);
+    const response = await distributionBatchService.list(
+      undefined,
+      range,
+      page,
+      20,
+      selectedOpportunity?.id,
+    );
     setItems(response.items);
     setTotalItems(response.pagination.totalItems);
     setTotalPages(response.pagination.totalPages);
-  }, [page, range]);
+  }, [page, range, selectedOpportunity?.id]);
   useEffect(() => {
     void load().catch(() => notify.error('Could not load monthly distributions'));
   }, [load]);
   useEffect(() => {
     setPage(1);
+    setGroupPage(1);
   }, [range]);
+  useEffect(() => {
+    let active = true;
+    setLoadingGroups(true);
+    void distributionBatchService
+      .opportunities(range, groupPage)
+      .then((response) => {
+        if (!active) return;
+        setGroups(response.items);
+        setGroupTotal(response.pagination.totalItems);
+        setGroupPages(response.pagination.totalPages);
+        setGroupPage(response.pagination.page);
+      })
+      .catch(() => {
+        if (active) notify.error('Could not load monthly earnings summary');
+      })
+      .finally(() => {
+        if (active) setLoadingGroups(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [range, groupPage, groupRefresh]);
   const open = async (id: string) => {
     setLoading(true);
     try {
@@ -59,98 +98,135 @@ export function MonthlyDistributionPanel({ range }: { range: AdminDateRange }): 
           member&apos;s selected wallet payout or contribution rollover.
         </p>
       </div>
-      <div className="app-surface overflow-x-auto rounded-2xl border">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b bg-muted/30">
-            <tr>
-              {[
-                'Opportunity',
-                'Due date',
-                'Cycle',
-                'Members',
-                'Actual amount',
-                'Status',
-                'Review',
-              ].map((label) => (
-                <th
-                  key={label}
-                  className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {items.map((item) => (
-              <tr key={item._id}>
-                <td className="px-4 py-3 font-medium">{item.opportunityId.title}</td>
-                <td className="px-4 py-3">{date(item.scheduledFor)}</td>
-                <td className="px-4 py-3 tabular-nums">{item.cycleNumber}</td>
-                <td className="px-4 py-3 tabular-nums">{item.ownershipCount}</td>
-                <td className="px-4 py-3 tabular-nums text-brand">
-                  {item.status === 'AWAITING_AMOUNT'
-                    ? 'Awaiting amount'
-                    : money(item.totalActualReturnMinorUnits)}
-                </td>
-                <td className="px-4 py-3">
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
-                    {item.status.replaceAll('_', ' ')}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  {item.status === 'APPROVED' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                      Processed
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => void open(item._id)}
-                      disabled={loading}
-                      className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
-                    >
-                      <MdVisibility /> {item.status === 'REJECTED' ? 'View' : 'Review'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {!items.length && (
+      {selectedOpportunity ? (
+        <button
+          type="button"
+          onClick={() => setSelectedOpportunity(null)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-brand/25 bg-brand/5 px-3 py-2 text-xs font-semibold text-brand hover:bg-brand/10"
+        >
+          <ArrowLeft className="size-3.5" /> All opportunities{' '}
+          <span className="ml-1 text-muted-foreground">/ {selectedOpportunity.title}</span>
+        </button>
+      ) : (
+        <PayoutOpportunityGroups
+          title="Monthly earnings"
+          itemLabel="Cycles"
+          participantLabel="Allocations"
+          amountLabel="Approved earnings"
+          rows={groups.map((group) => ({
+            id: group.opportunityId,
+            title: group.title,
+            itemCount: group.batchCount,
+            participantCount: group.ownershipCount,
+            pendingCount: group.pendingCount,
+            approvedCount: group.approvedCount,
+            amountMinorUnits: group.approvedMinorUnits,
+          }))}
+          page={groupPage}
+          totalPages={groupPages}
+          totalItems={groupTotal}
+          loading={loadingGroups}
+          onPageChange={setGroupPage}
+          onOpen={(row) => {
+            setSelectedOpportunity(row);
+            setPage(1);
+          }}
+        />
+      )}
+      {selectedOpportunity ? (
+        <div className="app-surface overflow-x-auto rounded-2xl border">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b bg-muted/30">
               <tr>
-                <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                  No monthly distributions are due in this period.
-                </td>
+                {[
+                  'Opportunity',
+                  'Due date',
+                  'Cycle',
+                  'Members',
+                  'Actual amount',
+                  'Status',
+                  'Review',
+                ].map((label) => (
+                  <th
+                    key={label}
+                    className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
+                  >
+                    {label}
+                  </th>
+                ))}
               </tr>
-            )}
-          </tbody>
-        </table>
-        <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
-          <span>
-            {totalItems
-              ? `Showing ${(page - 1) * 20 + 1}–${Math.min(page * 20, totalItems)} of ${totalItems}`
-              : 'No monthly distributions'}
-          </span>
-          <div className="flex items-center gap-2">
+            </thead>
+            <tbody className="divide-y">
+              {items.map((item) => (
+                <tr key={item._id}>
+                  <td className="px-4 py-3 font-medium">{item.opportunityId.title}</td>
+                  <td className="px-4 py-3">{date(item.scheduledFor)}</td>
+                  <td className="px-4 py-3 tabular-nums">{item.cycleNumber}</td>
+                  <td className="px-4 py-3 tabular-nums">{item.ownershipCount}</td>
+                  <td className="px-4 py-3 tabular-nums text-brand">
+                    {item.status === 'AWAITING_AMOUNT'
+                      ? 'Awaiting amount'
+                      : money(item.totalActualReturnMinorUnits)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
+                      {item.status.replaceAll('_', ' ')}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {item.status === 'APPROVED' ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                        Processed
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => void open(item._id)}
+                        disabled={loading}
+                        className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
+                      >
+                        <MdVisibility /> {item.status === 'REJECTED' ? 'View' : 'Review'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!items.length && (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                    No monthly distributions are due in this period.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
             <span>
-              Page {page} of {totalPages}
+              {totalItems
+                ? `Showing ${(page - 1) * 20 + 1}–${Math.min(page * 20, totalItems)} of ${totalItems}`
+                : 'No monthly distributions'}
             </span>
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage((current) => current - 1)}
-              className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
-            >
-              <MdChevronLeft />
-            </button>
-            <button
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => current + 1)}
-              className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
-            >
-              <MdChevronRight />
-            </button>
+            <div className="flex items-center gap-2">
+              <span>
+                Page {page} of {totalPages}
+              </span>
+              <button
+                disabled={page <= 1}
+                onClick={() => setPage((current) => current - 1)}
+                className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+              >
+                <MdChevronLeft />
+              </button>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => setPage((current) => current + 1)}
+                className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+              >
+                <MdChevronRight />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      ) : null}
       {detail && (
         <DistributionDrawer
           detail={detail}
@@ -158,9 +234,11 @@ export function MonthlyDistributionPanel({ range }: { range: AdminDateRange }): 
           updateDetail={(updated) => {
             setDetail(updated);
             void load();
+            setGroupRefresh((current) => current + 1);
           }}
           refresh={async () => {
             await load();
+            setGroupRefresh((current) => current + 1);
             setDetail(undefined);
           }}
         />

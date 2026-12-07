@@ -105,6 +105,21 @@ export type PayoutPage = Readonly<{
   items: MaturityPayout[];
   pagination: Readonly<{ page: number; limit: number; totalItems: number; totalPages: number }>;
 }>;
+export type CapitalReturnOpportunity = Readonly<{
+  opportunityId: string;
+  title: string;
+  payoutCount: number;
+  memberCount: number;
+  pendingCount: number;
+  approvedCount: number;
+  pendingMinorUnits: number;
+  approvedMinorUnits: number;
+  latestAt: string;
+}>;
+export type CapitalReturnOpportunityPage = Readonly<{
+  items: CapitalReturnOpportunity[];
+  pagination: Readonly<{ page: number; limit: number; totalItems: number; totalPages: number }>;
+}>;
 
 export type DuePayoutProcessingResult = Readonly<{
   eligibleOwnerships: number;
@@ -132,12 +147,23 @@ export const payoutService = {
     api<DuePayoutProcessingResult>('/v1/admin/payouts/process-due', {
       method: 'POST',
     }),
-  list: (status: MaturityPayoutStatus | undefined, range: AdminDateRange, page = 1, limit = 20) =>
+  list: (
+    status: MaturityPayoutStatus | undefined,
+    range: AdminDateRange,
+    page = 1,
+    limit = 20,
+    opportunityId?: string,
+  ) =>
     api<PayoutPage>(
-      `/v1/admin/payouts?${new URLSearchParams({ ...(status ? { status } : {}), page: String(page), limit: String(limit), ...Object.fromEntries(new URLSearchParams(dateRangeSearchParams(range))) }).toString()}`,
+      `/v1/admin/payouts?${new URLSearchParams({ ...(status ? { status } : {}), page: String(page), limit: String(limit), ...(opportunityId ? { opportunityId } : {}), ...Object.fromEntries(new URLSearchParams(dateRangeSearchParams(range))) }).toString()}`,
       {
         cache: 'no-store',
       },
+    ),
+  opportunities: (status: MaturityPayoutStatus | undefined, range: AdminDateRange, page = 1) =>
+    api<CapitalReturnOpportunityPage>(
+      `/v1/admin/payouts/opportunities?${new URLSearchParams({ ...(status ? { status } : {}), page: String(page), limit: '12', ...Object.fromEntries(new URLSearchParams(dateRangeSearchParams(range))) }).toString()}`,
+      { cache: 'no-store' },
     ),
   get: (id: string) => api<PayoutDetail>(`/v1/admin/payouts/${id}`, { cache: 'no-store' }),
   setActualAmount: (payout: MaturityPayout, amountNaira: number) => {

@@ -58,13 +58,34 @@ export type DistributionBatchPage = Readonly<{
   items: DistributionBatch[];
   pagination: Readonly<{ page: number; limit: number; totalItems: number; totalPages: number }>;
 }>;
+export type DistributionOpportunity = Readonly<{
+  opportunityId: string;
+  title: string;
+  batchCount: number;
+  ownershipCount: number;
+  pendingCount: number;
+  approvedCount: number;
+  approvedMinorUnits: number;
+  latestDueAt: string;
+}>;
+export type DistributionOpportunityPage = Readonly<{
+  items: DistributionOpportunity[];
+  pagination: Readonly<{ page: number; limit: number; totalItems: number; totalPages: number }>;
+}>;
 
 const keys = new Map<string, string>();
-const query = (status: string | undefined, range: AdminDateRange, page: number, limit: number) =>
+const query = (
+  status: string | undefined,
+  range: AdminDateRange,
+  page: number,
+  limit: number,
+  opportunityId?: string,
+) =>
   new URLSearchParams({
     ...(status ? { status } : {}),
     page: String(page),
     limit: String(limit),
+    ...(opportunityId ? { opportunityId } : {}),
     ...Object.fromEntries(new URLSearchParams(dateRangeSearchParams(range))),
   }).toString();
 
@@ -74,12 +95,18 @@ export const distributionBatchService = {
     range: AdminDateRange,
     page = 1,
     limit = 20,
+    opportunityId?: string,
   ) =>
     api<DistributionBatchPage>(
-      `/v1/admin/distribution-batches?${query(status, range, page, limit)}`,
+      `/v1/admin/distribution-batches?${query(status, range, page, limit, opportunityId)}`,
       {
         cache: 'no-store',
       },
+    ),
+  opportunities: (range: AdminDateRange, page = 1) =>
+    api<DistributionOpportunityPage>(
+      `/v1/admin/distribution-batches/opportunities?${query(undefined, range, page, 12)}`,
+      { cache: 'no-store' },
     ),
   get: (id: string) =>
     api<DistributionBatchDetail>(`/v1/admin/distribution-batches/${id}`, { cache: 'no-store' }),
