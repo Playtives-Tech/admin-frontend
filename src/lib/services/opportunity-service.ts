@@ -164,6 +164,10 @@ export interface Opportunity {
   accessMode?: 'PUBLIC' | 'SELECTED_MEMBERS_ONLY';
   invitedMemberIds?: string[];
   isConcluded?: boolean;
+  activeOwnershipCount?: number;
+  pendingOwnershipCount?: number;
+  completedOwnershipCount?: number;
+  unpaidCapitalCount?: number;
   interestCurrency: InterestCurrency;
   interestTargetAmount: number | null;
   interestOpensAt: string | null;

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   MdAccountBalanceWallet,
-  MdCheckCircle,
   MdChevronLeft,
   MdChevronRight,
   MdClose,
@@ -12,6 +11,7 @@ import {
   MdRefresh,
   MdVisibility,
 } from 'react-icons/md';
+import { ArrowLeft } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard/shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { notify } from '@/lib/notify';
@@ -20,12 +20,17 @@ import {
   type MaturityPayout,
   type MaturityPayoutStatus,
   type PayoutDetail,
+  type CapitalReturnOpportunity,
 } from '@/lib/services/payout-service';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { ActionPending } from '@/components/ui/action-pending';
 import { defaultAdminDateRange, type AdminDateRange } from '@/lib/date-range';
 import { MonthlyDistributionPanel } from '@/components/payouts/monthly-distribution-panel';
 import { UpcomingOpportunityPanel } from '@/components/payouts/upcoming-opportunity-panel';
+import {
+  PayoutOpportunityGroups,
+  type PayoutGroupRow,
+} from '@/components/payouts/payout-opportunity-groups';
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-NG', {
@@ -40,6 +45,13 @@ export default function PayoutsPage(): React.JSX.Element {
   const { user } = useAuth();
   const isSuperAdmin = user?.roles.includes('SUPER_ADMIN') ?? false;
   const [items, setItems] = useState<MaturityPayout[]>([]);
+  const [selectedOpportunity, setSelectedOpportunity] = useState<PayoutGroupRow | null>(null);
+  const [groups, setGroups] = useState<CapitalReturnOpportunity[]>([]);
+  const [groupPage, setGroupPage] = useState(1);
+  const [groupTotal, setGroupTotal] = useState(0);
+  const [groupPages, setGroupPages] = useState(1);
+  const [loadingGroups, setLoadingGroups] = useState(false);
+  const [groupRefresh, setGroupRefresh] = useState(0);
   const [status, setStatus] = useState<'ALL' | MaturityPayoutStatus>('ALL');
   const [tab, setTab] = useState<'MONTHLY' | 'PRINCIPAL' | 'UPCOMING'>('MONTHLY');
   const [page, setPage] = useState(1);
@@ -54,17 +66,46 @@ export default function PayoutsPage(): React.JSX.Element {
   const [processingDue, setProcessingDue] = useState(false);
   const [distributionRefreshKey, setDistributionRefreshKey] = useState(0);
   const load = useCallback(async () => {
-    const response = await payoutService.list(status === 'ALL' ? undefined : status, range, page);
+    const response = await payoutService.list(
+      status === 'ALL' ? undefined : status,
+      range,
+      page,
+      20,
+      selectedOpportunity?.id,
+    );
     setItems(response.items);
     setTotalItems(response.pagination.totalItems);
     setTotalPages(response.pagination.totalPages);
-  }, [page, range, status]);
+  }, [page, range, status, selectedOpportunity?.id]);
   useEffect(() => {
     void load().catch(() => notify.error('Could not load maturity payouts'));
   }, [load]);
   useEffect(() => {
     setPage(1);
+    setGroupPage(1);
   }, [range, status]);
+  useEffect(() => {
+    let active = true;
+    setLoadingGroups(true);
+    void payoutService
+      .opportunities(status === 'ALL' ? undefined : status, range, groupPage)
+      .then((response) => {
+        if (!active) return;
+        setGroups(response.items);
+        setGroupTotal(response.pagination.totalItems);
+        setGroupPages(response.pagination.totalPages);
+        setGroupPage(response.pagination.page);
+      })
+      .catch(() => {
+        if (active) notify.error('Could not load capital return summary');
+      })
+      .finally(() => {
+        if (active) setLoadingGroups(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [status, range, groupPage, groupRefresh]);
   const open = async (id: string) => {
     setLoadingDetail(true);
     setNote('');
@@ -95,6 +136,7 @@ export default function PayoutsPage(): React.JSX.Element {
       await payoutService.review(detail.payout, action, note);
       setDetail(undefined);
       await load();
+      setGroupRefresh((current) => current + 1);
       notify.success(
         action === 'APPROVED' ? 'Principal payout approved and credited' : 'Payout rejected',
       );
@@ -105,7 +147,6 @@ export default function PayoutsPage(): React.JSX.Element {
       setReviewAction(null);
     }
   };
-  const pending = items.filter((item) => item.status === 'PENDING' || item.status === 'PROCESSING');
   const processDue = async () => {
     setProcessingDue(true);
     try {
@@ -192,29 +233,6 @@ export default function PayoutsPage(): React.JSX.Element {
                 Approve the final principal return separately once a fixed-term ownership completes.
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Stat
-                label="Completed ownerships"
-                value={String(items.length)}
-                icon={MdPendingActions}
-              />
-              <Stat
-                label="Pending value"
-                value={money(
-                  pending.reduce(
-                    (sum, item) =>
-                      sum + (item.actualPayoutMinorUnits ?? item.totalPayoutMinorUnits),
-                    0,
-                  ),
-                )}
-                icon={MdAccountBalanceWallet}
-              />
-              <Stat
-                label="Approved in view"
-                value={String(items.filter((item) => item.status === 'APPROVED').length)}
-                icon={MdCheckCircle}
-              />
-            </div>
             <div className="flex gap-2 overflow-x-auto">
               {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((value) => (
                 <button
@@ -226,93 +244,132 @@ export default function PayoutsPage(): React.JSX.Element {
                 </button>
               ))}
             </div>
-            <div className="app-surface overflow-x-auto rounded-2xl border">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b bg-muted/30">
-                  <tr>
-                    {[
-                      'Member',
-                      'Opportunity',
-                      'Units',
-                      'Principal',
-                      'Projected return',
-                      'Total payout',
-                      'Status',
-                      'Review',
-                    ].map((label) => (
-                      <th
-                        key={label}
-                        className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
-                      >
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {items.map((item) => (
-                    <tr key={item._id}>
-                      <td className="px-4 py-3">
-                        <p className="font-medium">{item.userId.name}</p>
-                        <p className="text-[11px] text-muted-foreground">{item.userId.email}</p>
-                      </td>
-                      <td className="px-4 py-3">{item.opportunityId.title}</td>
-                      <td className="px-4 py-3">{item.ownershipId.units}</td>
-                      <td className="px-4 py-3 tabular-nums">{money(item.principalMinorUnits)}</td>
-                      <td className="px-4 py-3 tabular-nums text-brand">
-                        {money(item.returnMinorUnits)}
-                      </td>
-                      <td className="px-4 py-3 font-semibold tabular-nums">
-                        {money(item.actualPayoutMinorUnits ?? item.totalPayoutMinorUnits)}
-                      </td>
-                      <td className="px-4 py-3">{item.status}</td>
-                      <td className="px-4 py-3">
-                        <button
-                          disabled={loadingDetail}
-                          onClick={() => void open(item._id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
-                        >
-                          <MdVisibility /> Review details
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {items.length === 0 && (
+            {selectedOpportunity ? (
+              <button
+                type="button"
+                onClick={() => setSelectedOpportunity(null)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand/25 bg-brand/5 px-3 py-2 text-xs font-semibold text-brand hover:bg-brand/10"
+              >
+                <ArrowLeft className="size-3.5" /> All opportunities{' '}
+                <span className="ml-1 text-muted-foreground">/ {selectedOpportunity.title}</span>
+              </button>
+            ) : (
+              <PayoutOpportunityGroups
+                title="Capital returns"
+                itemLabel="Payouts"
+                participantLabel="Members"
+                amountLabel="Approved capital"
+                rows={groups.map((group) => ({
+                  id: group.opportunityId,
+                  title: group.title,
+                  itemCount: group.payoutCount,
+                  participantCount: group.memberCount,
+                  pendingCount: group.pendingCount,
+                  approvedCount: group.approvedCount,
+                  amountMinorUnits: group.approvedMinorUnits,
+                }))}
+                page={groupPage}
+                totalPages={groupPages}
+                totalItems={groupTotal}
+                loading={loadingGroups}
+                onPageChange={setGroupPage}
+                onOpen={(row) => {
+                  setSelectedOpportunity(row);
+                  setPage(1);
+                }}
+              />
+            )}
+            {selectedOpportunity ? (
+              <div className="app-surface overflow-x-auto rounded-2xl border">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b bg-muted/30">
                     <tr>
-                      <td colSpan={8} className="p-10 text-center text-muted-foreground">
-                        No payouts match this view.
-                      </td>
+                      {[
+                        'Member',
+                        'Opportunity',
+                        'Units',
+                        'Principal',
+                        'Projected return',
+                        'Total payout',
+                        'Status',
+                        'Review',
+                      ].map((label) => (
+                        <th
+                          key={label}
+                          className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
+                        >
+                          {label}
+                        </th>
+                      ))}
                     </tr>
-                  )}
-                </tbody>
-              </table>
-              <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
-                <span>
-                  {totalItems
-                    ? `Showing ${(page - 1) * 20 + 1}–${Math.min(page * 20, totalItems)} of ${totalItems}`
-                    : 'No capital returns'}
-                </span>
-                <div className="flex items-center gap-2">
+                  </thead>
+                  <tbody className="divide-y">
+                    {items.map((item) => (
+                      <tr key={item._id}>
+                        <td className="px-4 py-3">
+                          <p className="font-medium">{item.userId.name}</p>
+                          <p className="text-[11px] text-muted-foreground">{item.userId.email}</p>
+                        </td>
+                        <td className="px-4 py-3">{item.opportunityId.title}</td>
+                        <td className="px-4 py-3">{item.ownershipId.units}</td>
+                        <td className="px-4 py-3 tabular-nums">
+                          {money(item.principalMinorUnits)}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-brand">
+                          {money(item.returnMinorUnits)}
+                        </td>
+                        <td className="px-4 py-3 font-semibold tabular-nums">
+                          {money(item.actualPayoutMinorUnits ?? item.totalPayoutMinorUnits)}
+                        </td>
+                        <td className="px-4 py-3">{item.status}</td>
+                        <td className="px-4 py-3">
+                          <button
+                            disabled={loadingDetail}
+                            onClick={() => void open(item._id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
+                          >
+                            <MdVisibility /> Review details
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {items.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="p-10 text-center text-muted-foreground">
+                          No payouts match this view.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+                <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
                   <span>
-                    Page {page} of {totalPages}
+                    {totalItems
+                      ? `Showing ${(page - 1) * 20 + 1}–${Math.min(page * 20, totalItems)} of ${totalItems}`
+                      : 'No capital returns'}
                   </span>
-                  <button
-                    disabled={page <= 1}
-                    onClick={() => setPage((current) => current - 1)}
-                    className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
-                  >
-                    <MdChevronLeft />
-                  </button>
-                  <button
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((current) => current + 1)}
-                    className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
-                  >
-                    <MdChevronRight />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span>
+                      Page {page} of {totalPages}
+                    </span>
+                    <button
+                      disabled={page <= 1}
+                      onClick={() => setPage((current) => current - 1)}
+                      className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+                    >
+                      <MdChevronLeft />
+                    </button>
+                    <button
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((current) => current + 1)}
+                      className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+                    >
+                      <MdChevronRight />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : null}
           </>
         )}
       </div>
@@ -612,25 +669,6 @@ function Metric({ label, value, helper }: { label: string; value: string; helper
       </p>
       <p className="mt-2 font-semibold capitalize">{value}</p>
       {helper && <p className="mt-1 text-xs text-muted-foreground">{helper}</p>}
-    </div>
-  );
-}
-function Stat({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  icon: React.ComponentType<{ className?: string }>;
-}) {
-  return (
-    <div className="app-surface rounded-2xl border p-5">
-      <div className="flex items-center justify-between text-muted-foreground">
-        <p className="text-xs font-bold uppercase tracking-wider">{label}</p>
-        <Icon className="size-4" />
-      </div>
-      <p className="mt-3 break-words text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }

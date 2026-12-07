@@ -789,12 +789,13 @@ export function OpportunityEditor({
                           onClick={() => {
                             if (
                               window.confirm(
-                                'Mark this opportunity completed? Confirm settlement has been recorded.',
+                                'Mark this opportunity completed? This changes its published status and moves it to Closed. It does not pay members or return capital. All member positions must already be settled.',
                               )
                             )
                               void save('COMPLETED');
                           }}
                           className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                          title="Close the opportunity after member positions are settled; this does not make a payout."
                         >
                           Mark completed
                         </button>
