@@ -3,6 +3,7 @@
 import { Eye, FileCheck2, Search, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
 import { notify } from '@/lib/notify';
 import {
   listKyc,
@@ -18,6 +19,7 @@ export default function KycReviewsPage(): React.JSX.Element {
   const [search, setSearch] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const pagination = usePageSlice(items, 12, `${status}:${search}`);
   const load = useCallback(async () => {
     try {
       setItems(await listKyc(status, search));
@@ -53,6 +55,10 @@ export default function KycReviewsPage(): React.JSX.Element {
     >
       <div className="mx-auto grid max-w-7xl gap-5 xl:grid-cols-[1.1fr_0.9fr]">
         <section className="app-surface overflow-hidden rounded-xl border">
+          <div className="flex items-center justify-between border-b px-4 py-3">
+            <h2 className="text-sm font-semibold">Review queue</h2>
+            <span className="text-xs text-muted-foreground">{items.length} submissions</span>
+          </div>
           <div className="flex flex-col gap-3 border-b p-4 sm:flex-row">
             <label className="flex h-10 flex-1 items-center gap-2 rounded-lg border px-3">
               <Search className="size-4 text-muted-foreground" />
@@ -81,7 +87,7 @@ export default function KycReviewsPage(): React.JSX.Element {
             </select>
           </div>
           <div className="divide-y">
-            {items.map((item) => (
+            {pagination.pageItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => {
@@ -109,6 +115,7 @@ export default function KycReviewsPage(): React.JSX.Element {
               </p>
             ) : null}
           </div>
+          <ListPagination {...pagination} onPageChange={pagination.setPage} />
         </section>
         <section className="app-surface rounded-xl border p-5">
           {selected ? (

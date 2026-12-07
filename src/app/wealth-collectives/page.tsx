@@ -3,6 +3,13 @@
 import {
   CalendarDays,
   ChartNoAxesCombined,
+  CheckCircle2,
+  Clock3,
+  Coins,
+  GitCompareArrows,
+  PiggyBank,
+  TrendingUp,
+  UsersRound,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -57,6 +64,13 @@ const dateTime = (value: string): string =>
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Africa/Lagos',
+  }).format(new Date(value));
+const lagosTime = (value: string): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Lagos',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
   }).format(new Date(value));
 const lagosDateTimeInput = (value: string): string => {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -145,12 +159,17 @@ const metricHelp: Record<string, string> = {
     'New contributions put to work during the selected period; later rollovers are tracked separately.',
   'Still reserved':
     'Contributions added during this period that are waiting for an eligible deployment window.',
+  'Returned undeployed':
+    'Reserved contributions returned to Playtives Wallets because they were never deployed.',
   'Paid to members':
     'Cash actually credited to member wallets after maturity or a completed Early Exit. Profit attribution and rollovers are not cash payouts.',
   'Capital contributed':
     'Member-funded capital recorded in the current programme, excluding exited positions.',
   'Reserved for deployment':
     'Member contributions committed to a future deployment and not yet earning.',
+  'Future rollover': 'Capital and compounded profit recorded for a later month, not yet deployed.',
+  'Maturity & Early Exit paid':
+    'Total value paid to Playtives Wallets at maturity or after completed Early Exit across this programme.',
   'Paid to member wallets':
     'Total settled Collective value and completed Early Exit payments credited to member wallets.',
   'Recorded movements':
@@ -169,10 +188,8 @@ const metricHelp: Record<string, string> = {
   'Early exits paid': 'Completed Early Exit payments credited during this month.',
   'Deployed now':
     'Contribution records whose deployment time has arrived. This excludes future-dated rollover records.',
-  'Future rollover':
-    'Capital already recorded for this month but not due to deploy until its scheduled start.',
   'Awaiting deployment':
-    'This member’s scheduled contributions that have not entered the selected month’s invested balance.',
+    'Scheduled contributions that have not entered invested capital and are not yet earning.',
   'Actual profit attributed':
     'This member’s recorded result from reconciliation or settled trades for the selected month. It is not a wallet payment.',
 };
@@ -492,19 +509,74 @@ function ProgrammeOverview({
       {section === 'content' && <CollectiveAboutEditor programme={programme} refresh={refresh} />}
       {section === 'overview' && (
         <div className="space-y-4">
-          <section className="bg-card rounded-2xl border p-5 sm:p-6">
+          <section className="bg-card rounded-2xl border p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <Landmark className="size-5 text-brand" /> Current position
+              <HelpText label="Current position">
+                Deployed balance is the sum of non-exited contribution records in started months
+                awaiting reconciliation. It includes earlier compounded rollover but excludes
+                current-month trade results until they are rolled forward. It remains visible if
+                reconciliation is overdue. Pending deployment and future rollover are separate.
+              </HelpText>
+            </h2>
+            <div className="mt-4 grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
+              <div className="min-w-0 rounded-xl border border-brand/20 bg-brand/5 p-4 lg:col-span-2 xl:col-span-1">
+                <p className="flex items-center gap-2 text-xs font-medium text-brand">
+                  <ChartNoAxesCombined className="size-4" /> Deployed balance
+                </p>
+                <p className="mt-2 whitespace-nowrap text-[clamp(0.875rem,1.2vw,1.125rem)] font-semibold tabular-nums tracking-tight">
+                  {money(overview.currentDeployedCapitalMinorUnits)}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {overview.currentDeployedMemberCount} participating members
+                </p>
+              </div>
+              <Metric
+                icon={Clock3}
+                label="Awaiting deployment"
+                value={money(overview.reservedContributionMinorUnits)}
+              />
+              <Metric
+                icon={Layers3}
+                label="Future rollover"
+                value={money(overview.futureRolloverMinorUnits)}
+              />
+              <Metric
+                icon={CheckCircle2}
+                label="Maturity & Early Exit paid"
+                value={money(overview.settledAmountMinorUnits)}
+              />
+            </div>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm">
+              <span className="text-muted-foreground">
+                Early Exit requests{' '}
+                <strong className="text-foreground">{overview.pendingEarlyExitCount}</strong>
+              </span>
+              <span className="text-muted-foreground">
+                Capital awaiting exit settlement{' '}
+                <strong className="text-foreground">
+                  {money(overview.pendingEarlyExitCapitalMinorUnits)}
+                </strong>
+              </span>
+              <span className="text-muted-foreground">
+                Month ledger entries{' '}
+                <strong className="text-foreground">{overview.transactionCount}</strong>
+              </span>
+            </div>
+          </section>
+          <section className="bg-card rounded-2xl border p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold">
-                  Capital movement{' '}
-                  <HelpText label="Capital movement">
-                    These figures describe cash events in the chosen date range, not today’s
-                    Collective balance. Funding, deployment, and payout can happen on different
-                    dates.
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <GitCompareArrows className="size-5 text-brand" /> Cash activity
+                  <HelpText label="Cash activity">
+                    These are events recorded during the selected period. Funding, deployment, and
+                    payout can happen in different periods, so these figures should not be added
+                    together as a current balance.
                   </HelpText>
                 </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Transactions in the selected period · Africa/Lagos time
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {overview.periodStats.label} · WAT
                 </p>
               </div>
               <label className="flex items-center gap-2 text-sm font-medium">
@@ -528,25 +600,34 @@ function ProgrammeOverview({
                 Updating report…
               </p>
             )}
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <MovementStat
+                icon={Coins}
                 label="Funds added"
                 value={overview.periodStats.fundsAddedMinorUnits}
                 previous={overview.periodStats.previousFundsAddedMinorUnits}
                 comparison={overview.periodStats.comparisonLabel}
               />
               <MovementStat
+                icon={TrendingUp}
                 label="Deployed"
                 value={overview.periodStats.deployedMinorUnits}
                 previous={overview.periodStats.previousDeployedMinorUnits}
                 comparison={overview.periodStats.comparisonLabel}
               />
               <MovementStat
+                icon={Clock3}
                 label="Still reserved"
                 value={overview.periodStats.currentlyReservedMinorUnits}
                 detail="Added in this period; not yet deployed"
               />
               <MovementStat
+                icon={Landmark}
+                label="Returned undeployed"
+                value={overview.periodStats.returnedUndeployedMinorUnits}
+              />
+              <MovementStat
+                icon={CheckCircle2}
                 label="Paid to members"
                 value={overview.periodStats.paidOutMinorUnits}
                 previous={overview.periodStats.previousPaidOutMinorUnits}
@@ -554,83 +635,53 @@ function ProgrammeOverview({
               />
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Funds added are wallet debits; deployed is the amount put to work. A contribution may
-              appear in different periods for these two events. Paid to members includes maturity
-              and completed Early Exit settlements. These are historical cash movements, not the
-              current invested balance.
+              Funds added is the gross amount moved from Playtives Wallets. Returned undeployed is
+              shown separately. Paid to members includes maturity and completed Early Exit.
             </p>
-          </section>
-          <h2 className="text-lg font-semibold">
-            Current programme position{' '}
-            <HelpText label="Current programme position">
-              Current member capital, reservations, payouts, and pending exits across the active
-              programme. These figures are not limited by the period filter above.
-            </HelpText>
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Live capital and reservations exclude members who exited. Payouts and recorded movements
-            remain available for audit.
-          </p>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <Metric
-              icon={Landmark}
-              label="Capital contributed"
-              value={money(overview.committedCapitalMinorUnits)}
-            />
-            <Metric
-              icon={CalendarDays}
-              label="Reserved for deployment"
-              value={money(overview.reservedContributionMinorUnits)}
-            />
-            <Metric
-              icon={ChartNoAxesCombined}
-              label="Paid to member wallets"
-              value={money(overview.settledAmountMinorUnits)}
-            />
-            <Metric
-              icon={CalendarDays}
-              label="Recorded movements"
-              value={String(overview.transactionCount)}
-            />
-            <Metric
-              icon={CalendarDays}
-              label="Pending Early Exit requests"
-              value={String(overview.pendingEarlyExitCount)}
-            />
-            <Metric
-              icon={Landmark}
-              label="Early Exit capital awaiting settlement"
-              value={money(overview.pendingEarlyExitCapitalMinorUnits)}
-            />
           </section>
         </div>
       )}
       {section === 'months' && (
         <section className="bg-card rounded-2xl border p-6 shadow-sm">
-          <h2 className="text-xl font-semibold">
-            Month amounts and payouts{' '}
-            <HelpText label="Month amounts and payouts">
-              A month’s return is attributed to each eligible member at reconciliation. Before final
-              maturity, invested capital and compounded profit roll forward rather than being paid
-              to wallets.
-            </HelpText>
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            New deposits and rollovers are separate. Actual profit appears after reconciliation;
-            payout means cash credited to members, not amounts rolled into the next month.
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Maturity payouts are attributed to their final month; Early Exit payouts are shown in
-            the month they were completed. Live member capital, rollovers, and profit exclude exited
-            positions.
-          </p>
-          <div className="mt-5 divide-y">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-xl font-semibold">
+              <CalendarDays className="size-5 text-brand" /> Months & payouts{' '}
+              <HelpText label="Month amounts and payouts">
+                A month’s return is attributed to each eligible member at reconciliation. Before
+                final maturity, invested capital and compounded profit roll forward rather than
+                being paid to wallets.
+              </HelpText>
+            </h2>
+            <button
+              className="inline-flex items-center gap-2 rounded-lg border border-brand/25 bg-brand/5 px-3.5 py-2 text-sm font-semibold text-brand transition hover:bg-brand/10 disabled:opacity-50"
+              disabled={overview.cycles.length === 0}
+              onClick={() =>
+                downloadMonthsCsv(
+                  overview.cycles,
+                  overview.cycleStats,
+                  'wealth-collective-months.csv',
+                )
+              }
+              type="button"
+            >
+              <Download className="size-4" /> Download CSV
+            </button>
+          </div>
+          <MonthComparison cycles={overview.cycles} stats={overview.cycleStats} />
+          <div className="mt-5 space-y-3">
             {overview.cycles.map((cycle) => (
               <CycleRow
                 cycle={cycle}
                 key={cycle._id}
                 refresh={refresh}
                 stats={overview.cycleStats.find((stat) => stat.cycleId === cycle._id)}
+                initiallyOpen={
+                  cycle._id ===
+                  (
+                    overview.cycles.find((item) => item.status !== 'RECONCILED') ??
+                    overview.cycles.at(-1)
+                  )?._id
+                }
               />
             ))}
           </div>
@@ -1407,12 +1458,14 @@ function ProgrammeUpdates({
 }
 
 function MovementStat({
+  icon: Icon,
   label,
   value,
   previous,
   comparison,
   detail,
 }: Readonly<{
+  icon?: ComponentType<{ className?: string }>;
   label: string;
   value: number;
   previous?: number;
@@ -1421,6 +1474,8 @@ function MovementStat({
 }>): React.JSX.Element {
   const priorValue = previous ?? 0;
   const difference = previous === undefined ? null : value - priorValue;
+  const percentChange =
+    difference === null || priorValue === 0 ? null : Math.abs((difference / priorValue) * 100);
   const change =
     difference === null || !comparison
       ? detail
@@ -1428,13 +1483,16 @@ function MovementStat({
         ? value === 0
           ? `No change vs ${comparison.toLowerCase()}`
           : `New activity vs ${comparison.toLowerCase()}`
-        : `${difference >= 0 ? '+' : '−'}${money(Math.abs(difference))} (${Math.abs((difference / priorValue) * 100).toFixed(1)}%) vs ${comparison.toLowerCase()}`;
+        : `${difference >= 0 ? '+' : '−'}${money(Math.abs(difference))}${percentChange !== null && percentChange <= 999 ? ` (${percentChange.toFixed(1)}%)` : ''} vs ${comparison.toLowerCase()}`;
   return (
-    <article className="rounded-xl border bg-muted/30 p-4">
-      <p className="text-xs font-medium text-muted-foreground">
+    <article className="min-w-0 rounded-xl border bg-muted/30 p-3.5">
+      <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+        {Icon && <Icon className="mr-1 size-4 text-brand" />}
         {label} {metricHelp[label] && <HelpText label={label}>{metricHelp[label]}</HelpText>}
       </p>
-      <p className="mt-2 text-xl font-semibold tabular-nums">{money(value)}</p>
+      <p className="mt-2 break-words text-[clamp(0.875rem,1.2vw,1.125rem)] font-semibold tabular-nums">
+        {money(value)}
+      </p>
       {change && <p className="mt-2 text-xs leading-5 text-muted-foreground">{change}</p>}
     </article>
   );
@@ -1450,13 +1508,208 @@ function Metric({
   value: string;
 }>): React.JSX.Element {
   return (
-    <article className="bg-card rounded-xl border p-4">
-      <Icon className="size-5 text-brand" />
-      <p className="mt-4 text-sm text-muted-foreground">
+    <article className="bg-card min-w-0 rounded-xl border p-3.5">
+      <Icon className="size-4 text-brand" />
+      <p className="mt-3 text-xs text-muted-foreground">
         {label} {metricHelp[label] && <HelpText label={label}>{metricHelp[label]}</HelpText>}
       </p>
-      <p className="mt-1 text-xl font-semibold">{value}</p>
+      <p className="mt-1 break-words text-[clamp(0.875rem,1.2vw,1.125rem)] font-semibold tabular-nums">
+        {value}
+      </p>
     </article>
+  );
+}
+
+function MonthKeyValue({
+  icon: Icon,
+  label,
+  value,
+}: Readonly<{
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}>): React.JSX.Element {
+  return (
+    <div className="min-w-0 rounded-xl border bg-muted/20 p-3">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Icon className="size-4 shrink-0 text-brand" />
+        <span>{label}</span>
+      </div>
+      <p className="mt-2 break-words text-sm font-semibold tabular-nums sm:text-base">{value}</p>
+    </div>
+  );
+}
+
+type MonthStat = WealthCollectiveOverview['cycleStats'][number];
+
+function downloadMonthsCsv(
+  cycles: WealthCollectiveCycle[],
+  stats: WealthCollectiveOverview['cycleStats'],
+  filename: string,
+): void {
+  const naira = (minorUnits: number): string => (minorUnits / 100).toFixed(2);
+  const headers = [
+    'Month',
+    'Status',
+    'Starts at (WAT)',
+    'Ends at (WAT)',
+    'Reconciliation available from (WAT)',
+    'Actual return (%)',
+    'Members',
+    'Contributions',
+    'Committed (NGN)',
+    'Scheduled members',
+    'Scheduled (NGN)',
+    'Awaiting deployment count',
+    'Awaiting deployment (NGN)',
+    'New member capital (NGN)',
+    'Rolled in capital and profit (NGN)',
+    'Entered month (NGN)',
+    'Net profit or loss (NGN)',
+    'Rolled to next month (NGN)',
+    'Maturity paid (NGN)',
+    'Early exits paid (NGN)',
+    'Early exit count',
+    'Total paid to wallets (NGN)',
+  ];
+  const rows = cycles.map((cycle) => {
+    const stat = stats.find((item) => item.cycleId === cycle._id);
+    const newCapital = stat?.newCapitalMinorUnits ?? 0;
+    const rolledIn = stat?.rolloverInMinorUnits ?? 0;
+    const maturityPaid = stat?.maturityPayoutMinorUnits ?? 0;
+    const earlyExitsPaid = stat?.earlyExitPayoutMinorUnits ?? 0;
+    return [
+      cycle.number,
+      cycle.status,
+      dateTime(cycle.startsAt),
+      dateTime(cycle.endsAt),
+      dateTime(cycle.reconciliationOpensAt ?? cycle.endsAt),
+      cycle.actualReturnRateBps === null ? '' : (cycle.actualReturnRateBps / 100).toFixed(2),
+      stat?.subscriberCount ?? 0,
+      stat?.contributionCount ?? 0,
+      naira(stat?.committedCapitalMinorUnits ?? 0),
+      stat?.scheduledSubscriberCount ?? 0,
+      naira(stat?.scheduledAmountMinorUnits ?? 0),
+      stat?.manualEligibleCount ?? 0,
+      naira(stat?.manualEligibleMinorUnits ?? 0),
+      naira(newCapital),
+      naira(rolledIn),
+      naira(newCapital + rolledIn),
+      naira(stat?.profitMinorUnits ?? 0),
+      naira(stat?.rolloverOutMinorUnits ?? 0),
+      naira(maturityPaid),
+      naira(earlyExitsPaid),
+      stat?.earlyExitPayoutCount ?? 0,
+      naira(maturityPaid + earlyExitsPaid),
+    ];
+  });
+  const csvCell = (value: string | number): string => {
+    const text = String(value);
+    return `"${text.replaceAll('"', '""')}"`;
+  };
+  const content = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(
+    new Blob([`\uFEFF${content}`], { type: 'text/csv;charset=utf-8' }),
+  );
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function MonthComparison({
+  cycles,
+  stats,
+}: Readonly<{
+  cycles: WealthCollectiveCycle[];
+  stats: WealthCollectiveOverview['cycleStats'];
+}>): React.JSX.Element | null {
+  const focusIndex = cycles.findIndex((cycle) => cycle.status !== 'RECONCILED');
+  const secondIndex = focusIndex < 0 ? cycles.length - 1 : Math.max(1, focusIndex);
+  const [firstId, setFirstId] = useState(cycles[secondIndex - 1]?._id ?? '');
+  const [secondId, setSecondId] = useState(cycles[secondIndex]?._id ?? '');
+  if (cycles.length < 2) return null;
+  const first = stats.find((item) => item.cycleId === firstId);
+  const second = stats.find((item) => item.cycleId === secondId);
+  const comparisonRows: ReadonlyArray<{ label: string; value: (stat?: MonthStat) => string }> = [
+    { label: 'Members', value: (stat) => String(stat?.subscriberCount ?? 0) },
+    { label: 'Committed', value: (stat) => money(stat?.committedCapitalMinorUnits ?? 0) },
+    { label: 'Scheduled', value: (stat) => money(stat?.scheduledAmountMinorUnits ?? 0) },
+    { label: 'Awaiting deployment', value: (stat) => money(stat?.manualEligibleMinorUnits ?? 0) },
+    { label: 'New capital', value: (stat) => money(stat?.newCapitalMinorUnits ?? 0) },
+    { label: 'Rolled in', value: (stat) => money(stat?.rolloverInMinorUnits ?? 0) },
+    { label: 'Net profit / loss', value: (stat) => money(stat?.profitMinorUnits ?? 0) },
+    { label: 'Rolled forward', value: (stat) => money(stat?.rolloverOutMinorUnits ?? 0) },
+    {
+      label: 'Paid to wallets',
+      value: (stat) =>
+        money((stat?.maturityPayoutMinorUnits ?? 0) + (stat?.earlyExitPayoutMinorUnits ?? 0)),
+    },
+  ];
+  return (
+    <details className="group mt-5 rounded-xl border bg-muted/20 p-4">
+      <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+        <GitCompareArrows className="size-5 text-brand" /> Compare months
+        <ChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+      </summary>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {[
+          { label: 'First month', value: firstId, change: setFirstId },
+          { label: 'Second month', value: secondId, change: setSecondId },
+        ].map((item) => (
+          <label className="text-xs font-medium text-muted-foreground" key={item.label}>
+            {item.label}
+            <select
+              className="mt-1 block h-10 w-full rounded-lg border bg-background px-3 text-sm text-foreground"
+              onChange={(event) => item.change(event.target.value)}
+              value={item.value}
+            >
+              {cycles.map((cycle) => (
+                <option key={cycle._id} value={cycle._id}>
+                  Month {cycle.number} · {cycle.status.toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <button
+        className="mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold text-brand hover:bg-brand/5"
+        onClick={() =>
+          downloadMonthsCsv(
+            [firstId, secondId]
+              .map((id) => cycles.find((cycle) => cycle._id === id))
+              .filter((cycle): cycle is WealthCollectiveCycle => Boolean(cycle)),
+            stats,
+            'wealth-collective-month-comparison.csv',
+          )
+        }
+        type="button"
+      >
+        <Download className="size-4" /> Download comparison CSV
+      </button>
+      <div className="mt-4 overflow-hidden rounded-lg border bg-background text-sm">
+        <div className="grid grid-cols-3 bg-muted/50 p-3 text-xs font-semibold text-muted-foreground">
+          <span>Measure</span>
+          <span>First</span>
+          <span>Second</span>
+        </div>
+        {comparisonRows.map((row) => (
+          <div className="grid grid-cols-3 gap-2 border-t p-3" key={row.label}>
+            <span className="text-muted-foreground">{row.label}</span>
+            <span className="break-all font-medium tabular-nums">{row.value(first)}</span>
+            <span className="break-all font-medium tabular-nums">{row.value(second)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Profit, rollover, and payouts appear after reconciliation or settlement. Pending months may
+        show zero.
+      </p>
+    </details>
   );
 }
 
@@ -1464,14 +1717,17 @@ function CycleRow({
   cycle,
   refresh,
   stats,
+  initiallyOpen,
 }: Readonly<{
   cycle: WealthCollectiveCycle;
   refresh: () => Promise<void>;
   stats?: WealthCollectiveOverview['cycleStats'][number];
+  initiallyOpen: boolean;
 }>): React.JSX.Element {
   const { user } = useAuth();
   const isSuperAdmin = user?.roles.includes('SUPER_ADMIN') ?? false;
   const [rate, setRate] = useState('');
+  const [expanded, setExpanded] = useState(initiallyOpen);
   const [hasTrades, setHasTrades] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1480,12 +1736,36 @@ function CycleRow({
 
   const [previewBusy, setPreviewBusy] = useState(false);
   const [windowBusy, setWindowBusy] = useState(false);
+  const [reconciliationTime, setReconciliationTime] = useState(() =>
+    lagosTime(cycle.reconciliationOpensAt ?? cycle.endsAt),
+  );
+  const [reconciliationTimeBusy, setReconciliationTimeBusy] = useState(false);
   const [deploymentBusy, setDeploymentBusy] = useState(false);
   const now = Date.now();
   const halfwayCanChange =
     Boolean(cycle.halfwayCandidateAt) && now < new Date(cycle.halfwayCandidateAt!).getTime();
   const monthActive =
     now >= new Date(cycle.startsAt).getTime() && now < new Date(cycle.endsAt).getTime();
+  useEffect(() => {
+    setReconciliationTime(lagosTime(cycle.reconciliationOpensAt ?? cycle.endsAt));
+  }, [cycle.reconciliationOpensAt, cycle.endsAt]);
+  const saveReconciliationTime = (time: string | null): void => {
+    setReconciliationTimeBusy(true);
+    void wealthCollectiveService
+      .updateReconciliationTime(cycle._id, time)
+      .then(async () => {
+        notify.success(
+          time === null ? 'Default reconciliation time restored.' : 'Reconciliation time updated.',
+        );
+        await refresh();
+      })
+      .catch((error: unknown) =>
+        notify.error(
+          error instanceof Error ? error.message : 'Unable to update reconciliation time.',
+        ),
+      )
+      .finally(() => setReconciliationTimeBusy(false));
+  };
   useEffect(() => {
     void wealthCollectiveService
       .listTrades(cycle._id)
@@ -1741,32 +2021,193 @@ function CycleRow({
           </div>
         </div>
       )}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <strong>Month {cycle.number}</strong>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-              {cycle.status}
+      <details
+        className="bg-card group rounded-2xl border"
+        open={expanded}
+        onToggle={(event) => {
+          if (event.target === event.currentTarget) setExpanded(event.currentTarget.open);
+        }}
+      >
+        <summary className="cursor-pointer list-none p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
+                <CalendarDays className="size-5" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong className="text-lg">Month {cycle.number}</strong>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+                    {cycle.status.toLowerCase()}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {dateTime(cycle.startsAt)} – {dateTime(cycle.endsAt)} WAT
+                </p>
+                <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock3 className="size-3.5" /> Reconcile from{' '}
+                  {dateTime(cycle.reconciliationOpensAt ?? cycle.endsAt)} WAT
+                </p>
+              </div>
+            </div>
+            <span className="flex items-center gap-1 text-sm font-medium text-brand">
+              <span className="group-open:hidden">View month details</span>
+              <span className="hidden group-open:inline">Hide month details</span>
+              <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
             </span>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {dateTime(cycle.startsAt)} – {dateTime(cycle.endsAt)}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Start-day window:{' '}
-            {cycle.firstWindowOpensAt && cycle.firstWindowClosesAt
-              ? `${dateTime(cycle.firstWindowOpensAt)} – ${dateTime(cycle.firstWindowClosesAt)}`
-              : 'Not available this month'}
-            {' · Halfway window: '}
-            {cycle.secondWindowOpensAt && cycle.secondWindowClosesAt
-              ? `${dateTime(cycle.secondWindowOpensAt)} – ${dateTime(cycle.secondWindowClosesAt)}`
-              : 'Off'}
-          </p>
-          {cycle.halfwayCandidateAt && !cycle.secondWindowEnabled && (
-            <p className="mt-1 text-xs text-muted-foreground">
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <MonthKeyValue
+              icon={UsersRound}
+              label="Members"
+              value={String(stats?.subscriberCount ?? 0)}
+            />
+            <MonthKeyValue
+              icon={PiggyBank}
+              label="Committed"
+              value={money(stats?.committedCapitalMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={Coins}
+              label="New capital"
+              value={money(stats?.newCapitalMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={TrendingUp}
+              label="Net profit / loss"
+              value={money(stats?.profitMinorUnits ?? 0)}
+            />
+          </div>
+        </summary>
+        <div className="border-t px-4 pb-5 pt-5 sm:px-5">
+          <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <Clock3 className="size-4 text-brand" /> Schedule & controls
+          </h4>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <MonthKeyValue
+              icon={CalendarDays}
+              label="Starts"
+              value={`${dateTime(cycle.startsAt)} WAT`}
+            />
+            <MonthKeyValue
+              icon={CalendarDays}
+              label="Ends"
+              value={`${dateTime(cycle.endsAt)} WAT`}
+            />
+            <MonthKeyValue
+              icon={CheckCircle2}
+              label="Reconcile from"
+              value={`${dateTime(cycle.reconciliationOpensAt ?? cycle.endsAt)} WAT`}
+            />
+            <MonthKeyValue
+              icon={UsersRound}
+              label="Contributions"
+              value={String(stats?.contributionCount ?? 0)}
+            />
+            <MonthKeyValue
+              icon={Coins}
+              label="Scheduled"
+              value={money(stats?.scheduledAmountMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={UsersRound}
+              label="Scheduled members"
+              value={String(stats?.scheduledSubscriberCount ?? 0)}
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3">
+            <div>
+              <p className="text-xs text-muted-foreground">Actual return</p>
+              <p className="font-semibold">
+                {cycle.status === 'RECONCILED' && cycle.actualReturnRateBps !== null
+                  ? `${(cycle.actualReturnRateBps / 100).toFixed(2)}%`
+                  : 'Awaiting reconciliation'}
+              </p>
+            </div>
+            {cycle.status !== 'RECONCILED' && isSuperAdmin ? (
+              <div className="flex flex-wrap gap-2">
+                <input
+                  aria-label="Return percentage"
+                  className="h-10 w-28 rounded-lg border px-3 text-sm"
+                  min="-100"
+                  max="100"
+                  placeholder="Return %"
+                  step="0.01"
+                  type="number"
+                  value={rate}
+                  onChange={(event) => setRate(event.target.value)}
+                />
+                <button
+                  className="h-10 rounded-lg border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+                  disabled={busy || (hasTrades && rate !== '0')}
+                  type="button"
+                  onClick={reconcile}
+                >
+                  {busy ? 'Saving…' : 'Reconcile'}
+                </button>
+              </div>
+            ) : null}
+          </div>
+          {isSuperAdmin && cycle.status !== 'RECONCILED' ? (
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="text-xs font-medium">
+                Reconciliation time (WAT)
+                <input
+                  type="time"
+                  value={reconciliationTime}
+                  onChange={(event) => setReconciliationTime(event.target.value)}
+                  className="mt-1 block h-10 rounded-lg border bg-background px-3 text-sm"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={
+                  reconciliationTimeBusy ||
+                  !reconciliationTime ||
+                  reconciliationTime === lagosTime(cycle.reconciliationOpensAt ?? cycle.endsAt)
+                }
+                onClick={() => saveReconciliationTime(reconciliationTime)}
+                className="h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50"
+              >
+                {reconciliationTimeBusy ? 'Saving…' : 'Set time'}
+              </button>
+              {cycle.reconciliationOpensAt ? (
+                <button
+                  type="button"
+                  disabled={reconciliationTimeBusy}
+                  onClick={() => saveReconciliationTime(null)}
+                  className="h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50"
+                >
+                  Restore default
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <MonthKeyValue
+              icon={Clock3}
+              label="Start-day window"
+              value={
+                cycle.firstWindowOpensAt && cycle.firstWindowClosesAt
+                  ? `${dateTime(cycle.firstWindowOpensAt)} – ${dateTime(cycle.firstWindowClosesAt)}`
+                  : 'Not available'
+              }
+            />
+            <MonthKeyValue
+              icon={Clock3}
+              label="Halfway window"
+              value={
+                cycle.secondWindowOpensAt && cycle.secondWindowClosesAt
+                  ? `${dateTime(cycle.secondWindowOpensAt)} – ${dateTime(cycle.secondWindowClosesAt)}`
+                  : 'Off'
+              }
+            />
+          </div>
+          {cycle.halfwayCandidateAt && !cycle.secondWindowEnabled ? (
+            <p className="mt-2 text-xs text-muted-foreground">
               Optional halfway deployment: {dateTime(cycle.halfwayCandidateAt)}
             </p>
-          )}
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {isSuperAdmin ? (
               <button
@@ -1800,118 +2241,91 @@ function CycleRow({
               </button>
             ) : null}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Eligible awaiting deployment: {money(stats?.manualEligibleMinorUnits ?? 0)}. Manual
-            deployment uses today as each contribution’s earning start date.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-            <span>
-              <strong className="text-foreground">{stats?.subscriberCount ?? 0}</strong> subscribers
-            </span>
-            <span>
-              <strong className="text-foreground">
-                {money(stats?.committedCapitalMinorUnits ?? 0)}
-              </strong>{' '}
-              committed
-            </span>
-            <span>
-              <strong className="text-foreground">{stats?.contributionCount ?? 0}</strong>{' '}
-              contributions
-            </span>
-            <span>
-              <strong className="text-foreground">
-                {money(stats?.scheduledAmountMinorUnits ?? 0)}
-              </strong>{' '}
-              scheduled · {stats?.scheduledSubscriberCount ?? 0} members
-            </span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <span>
-              Entered month{' '}
-              <strong className="tabular-nums">
-                {money((stats?.newCapitalMinorUnits ?? 0) + (stats?.rolloverInMinorUnits ?? 0))}
-              </strong>
-            </span>
-            <span>
-              Paid to wallets{' '}
-              <strong className="tabular-nums">
-                {money(
-                  (stats?.maturityPayoutMinorUnits ?? 0) + (stats?.earlyExitPayoutMinorUnits ?? 0),
-                )}
-              </strong>
-            </span>
-          </div>
-        </div>
-        {cycle.status === 'RECONCILED' ? (
-          <p className="text-sm font-semibold text-brand">
-            Actual return: {(cycle.actualReturnRateBps! / 100).toFixed(2)}%
-          </p>
-        ) : isSuperAdmin ? (
-          <div className="flex gap-2">
-            <input
-              className="h-10 w-28 rounded-lg border px-3 text-sm"
-              min="-100"
-              max="100"
-              placeholder="Return %"
-              step="0.01"
-              type="number"
-              value={rate}
-              onChange={(event) => setRate(event.target.value)}
+          {hasTrades && cycle.status !== 'RECONCILED' ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Settled trades are recorded separately. Use 0% at reconciliation to avoid counting
+              them twice.
+            </p>
+          ) : null}
+          <h4 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold">
+            <Coins className="size-4 text-brand" /> Money in & pending
+          </h4>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <MonthKeyValue
+              icon={PiggyBank}
+              label="New member capital"
+              value={money(stats?.newCapitalMinorUnits ?? 0)}
             />
-            <button
-              className="h-10 rounded-lg border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-50"
-              disabled={busy || (hasTrades && rate !== '0')}
-              type="button"
-              onClick={reconcile}
-            >
-              {busy ? 'Saving…' : 'Reconcile'}
-            </button>
+            <MonthKeyValue
+              icon={Coins}
+              label="Rolled in · capital + profit"
+              value={money(stats?.rolloverInMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={Layers3}
+              label="Entered month"
+              value={money((stats?.newCapitalMinorUnits ?? 0) + (stats?.rolloverInMinorUnits ?? 0))}
+            />
+            <MonthKeyValue
+              icon={Clock3}
+              label="Awaiting deployment"
+              value={money(stats?.manualEligibleMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={CalendarDays}
+              label="Scheduled"
+              value={money(stats?.scheduledAmountMinorUnits ?? 0)}
+            />
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Awaiting super administrator reconciliation.
+          <h4 className="mb-3 mt-6 flex items-center gap-2 text-sm font-semibold">
+            <TrendingUp className="size-4 text-brand" /> Results & money out
+          </h4>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <MonthKeyValue
+              icon={TrendingUp}
+              label="Net profit / loss"
+              value={money(stats?.profitMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={Layers3}
+              label="Rolled to next month"
+              value={money(stats?.rolloverOutMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={CheckCircle2}
+              label="Maturity paid"
+              value={money(stats?.maturityPayoutMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={CheckCircle2}
+              label="Early exits paid"
+              value={money(stats?.earlyExitPayoutMinorUnits ?? 0)}
+            />
+            <MonthKeyValue
+              icon={PiggyBank}
+              label="Total paid to wallets"
+              value={money(
+                (stats?.maturityPayoutMinorUnits ?? 0) + (stats?.earlyExitPayoutMinorUnits ?? 0),
+              )}
+            />
+          </div>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            Committed includes member capital carried from previous months. Rolled in combines prior
+            capital and compounded profit. Awaiting deployment is part of Scheduled; neither earns
+            until deployed. Paid to wallets is cash; rolled forward remains invested. Live capital
+            and profit exclude exited positions.
           </p>
-        )}
-      </div>
-      {hasTrades && cycle.status !== 'RECONCILED' && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          This month has settled trades. Use 0% at month-end close; trade profits have already been
-          recorded and must not be applied again.
-        </p>
-      )}
-      <TradeSettlements cycle={cycle} isSuperAdmin={isSuperAdmin} refresh={refresh} />
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <MovementStat
-          label="New member capital"
-          value={stats?.newCapitalMinorUnits ?? 0}
-          detail="Newly deployed in this month"
-        />
-        <MovementStat
-          label="Rolled in"
-          value={stats?.rolloverInMinorUnits ?? 0}
-          detail="Principal and profit from previous month"
-        />
-        <MovementStat
-          label="Net profit / loss"
-          value={stats?.profitMinorUnits ?? 0}
-          detail="Day-weighted result after reconciliation"
-        />
-        <MovementStat
-          label="Rolled to next month"
-          value={stats?.rolloverOutMinorUnits ?? 0}
-          detail="Not a cash payout"
-        />
-        <MovementStat
-          label="Maturity paid"
-          value={stats?.maturityPayoutMinorUnits ?? 0}
-          detail="Credited to member wallets after final month"
-        />
-        <MovementStat
-          label="Early exits paid"
-          value={stats?.earlyExitPayoutMinorUnits ?? 0}
-          detail={`${stats?.earlyExitPayoutCount ?? 0} completed settlements during this month`}
-        />
-      </div>
+          {(hasTrades ||
+            (isSuperAdmin &&
+              cycle.status !== 'RECONCILED' &&
+              process.env.NEXT_PUBLIC_COLLECTIVE_TRADE_SETTLEMENT_ENABLED === 'true')) && (
+            <details className="mt-5 rounded-xl border p-4">
+              <summary className="cursor-pointer font-semibold">Trade settlements</summary>
+              <TradeSettlements cycle={cycle} isSuperAdmin={isSuperAdmin} refresh={refresh} />
+            </details>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -2026,9 +2440,7 @@ function TradeSettlements({
         </HelpText>
       </h4>
       <p className="mt-1 text-xs text-muted-foreground">
-        Settle verified trade profit during this month without moving money to Playtives Wallets.
-        Compounded profit earns in later trades; held profit stays in the Collective without earning
-        until maturity or exit. Month-end reconciliation is still required to move capital forward.
+        Verified trade results · no wallet credit
       </p>
       {trades.length > 0 && (
         <div className="mt-3 space-y-1 text-xs">

@@ -53,14 +53,14 @@ export function MonthlyDistributionPanel({ range }: { range: AdminDateRange }): 
     <section className="space-y-4">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-brand">Monthly earnings</p>
-        <h2 className="mt-1 font-sans text-xl font-semibold">Actual distribution review</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h2 className="mt-1 font-sans text-base font-semibold">Actual distribution review</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
           Enter the actual monthly amount, review member allocations, then approve each
           member&apos;s selected wallet payout or contribution rollover.
         </p>
       </div>
       <div className="app-surface overflow-x-auto rounded-2xl border">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs">
           <thead className="border-b bg-muted/30">
             <tr>
               {[
@@ -72,7 +72,10 @@ export function MonthlyDistributionPanel({ range }: { range: AdminDateRange }): 
                 'Status',
                 'Review',
               ].map((label) => (
-                <th key={label} className="px-4 py-3 font-semibold text-muted-foreground">
+                <th
+                  key={label}
+                  className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
+                >
                   {label}
                 </th>
               ))}
@@ -81,21 +84,21 @@ export function MonthlyDistributionPanel({ range }: { range: AdminDateRange }): 
           <tbody className="divide-y">
             {items.map((item) => (
               <tr key={item._id}>
-                <td className="px-4 py-4 font-medium">{item.opportunityId.title}</td>
-                <td className="px-4 py-4">{date(item.scheduledFor)}</td>
-                <td className="px-4 py-4">{item.cycleNumber}</td>
-                <td className="px-4 py-4">{item.ownershipCount}</td>
-                <td className="px-4 py-4 text-brand">
+                <td className="px-4 py-3 font-medium">{item.opportunityId.title}</td>
+                <td className="px-4 py-3">{date(item.scheduledFor)}</td>
+                <td className="px-4 py-3 tabular-nums">{item.cycleNumber}</td>
+                <td className="px-4 py-3 tabular-nums">{item.ownershipCount}</td>
+                <td className="px-4 py-3 tabular-nums text-brand">
                   {item.status === 'AWAITING_AMOUNT'
                     ? 'Awaiting amount'
                     : money(item.totalActualReturnMinorUnits)}
                 </td>
-                <td className="px-4 py-4">
+                <td className="px-4 py-3">
                   <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold">
                     {item.status.replaceAll('_', ' ')}
                   </span>
                 </td>
-                <td className="px-4 py-4">
+                <td className="px-4 py-3">
                   {item.status === 'APPROVED' ? (
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700">
                       Processed
@@ -199,7 +202,10 @@ function DistributionDrawer({
   );
   const [manualReturns, setManualReturns] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      detail.allocations.map((item) => [item._id, String((item.grossReturnMinorUnits ?? item.returnMinorUnits) / 100)]),
+      detail.allocations.map((item) => [
+        item._id,
+        String((item.grossReturnMinorUnits ?? item.returnMinorUnits) / 100),
+      ]),
     ),
   );
   const [note, setNote] = useState(detail.batch.adminNote ?? '');
@@ -207,7 +213,10 @@ function DistributionDrawer({
   useEffect(() => {
     setManualReturns(
       Object.fromEntries(
-        detail.allocations.map((item) => [item._id, String((item.grossReturnMinorUnits ?? item.returnMinorUnits) / 100)]),
+        detail.allocations.map((item) => [
+          item._id,
+          String((item.grossReturnMinorUnits ?? item.returnMinorUnits) / 100),
+        ]),
       ),
     );
   }, [detail]);
@@ -350,9 +359,21 @@ function DistributionDrawer({
               <h3 className="font-sans text-lg font-semibold">Member allocation preview</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 Enter gross realised profit before the opportunity deduction. A member-specific rate
-                replaces the batch rate for percentage calculations. Review each deduction and net amount before approval.
+                replaces the batch rate for percentage calculations. Review each deduction and net
+                amount before approval.
               </p>
-              {detail.batch.status !== 'AWAITING_AMOUNT' && <p className="mt-2 text-sm font-semibold text-brand">Gross {money(detail.batch.totalGrossReturnMinorUnits ?? detail.batch.totalActualReturnMinorUnits)} − deduction {money(detail.batch.totalProfitDeductionMinorUnits ?? 0)} ({detail.batch.profitDeductionPercent ?? 0}%) = net member profit {money(detail.batch.totalActualReturnMinorUnits)}</p>}
+              {detail.batch.status !== 'AWAITING_AMOUNT' && (
+                <p className="mt-2 text-sm font-semibold text-brand">
+                  Gross{' '}
+                  {money(
+                    detail.batch.totalGrossReturnMinorUnits ??
+                      detail.batch.totalActualReturnMinorUnits,
+                  )}{' '}
+                  − deduction {money(detail.batch.totalProfitDeductionMinorUnits ?? 0)} (
+                  {detail.batch.profitDeductionPercent ?? 0}%) = net member profit{' '}
+                  {money(detail.batch.totalActualReturnMinorUnits)}
+                </p>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -414,8 +435,12 @@ function DistributionDrawer({
                             money(item.grossReturnMinorUnits ?? item.returnMinorUnits)
                           )}
                         </td>
-                        <td className="px-4 py-3 text-sm">{money(item.profitDeductionMinorUnits ?? 0)}</td>
-                        <td className="px-4 py-3 text-sm font-semibold text-brand">{money(item.returnMinorUnits)}</td>
+                        <td className="px-4 py-3 text-sm">
+                          {money(item.profitDeductionMinorUnits ?? 0)}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-semibold text-brand">
+                          {money(item.returnMinorUnits)}
+                        </td>
                         <td className="px-4 py-3 text-xs font-semibold">
                           {compounds ? 'Roll into contribution' : 'Pay to wallet'}
                         </td>
@@ -431,7 +456,8 @@ function DistributionDrawer({
             {editable && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
                 <p className="text-xs text-muted-foreground">
-                  Enter each member’s gross profit; the deduction is applied before wallet credit or rollover.
+                  Enter each member’s gross profit; the deduction is applied before wallet credit or
+                  rollover.
                 </p>
                 <button
                   disabled={busy}

@@ -10,6 +10,7 @@ import {
   MdTune,
 } from 'react-icons/md';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
 import { useAuth } from '@/components/providers/auth-provider';
 import { notify } from '@/lib/notify';
 import { cn } from '@/lib/utils';
@@ -52,6 +53,11 @@ export default function WithdrawalsPage(): React.JSX.Element {
 
   const filteredWithdrawals = withdrawals.filter(
     (w) => statusFilter === 'All' || w.status === statusFilter,
+  );
+  const pagination = usePageSlice(
+    filteredWithdrawals,
+    10,
+    `${statusFilter}:${JSON.stringify(range)}`,
   );
 
   useEffect(() => {
@@ -207,7 +213,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {filteredWithdrawals.map((wdr) => (
+                {pagination.pageItems.map((wdr) => (
                   <tr key={wdr.id} className="transition hover:bg-muted/30">
                     <td className="px-6 py-4">
                       <p className="font-medium text-foreground">{wdr.user}</p>
@@ -260,6 +266,7 @@ export default function WithdrawalsPage(): React.JSX.Element {
               </tbody>
             </table>
           </div>
+          <ListPagination {...pagination} onPageChange={pagination.setPage} />
         </div>
       </div>
 
@@ -404,14 +411,24 @@ export default function WithdrawalsPage(): React.JSX.Element {
                     onClick={() => handleAction(selectedWithdrawal.id, 'Failed')}
                     className="flex items-center gap-1.5 rounded-xl border bg-background px-4 py-2.5 text-sm font-semibold text-red-500 transition hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                   >
-                    {reviewAction === 'Failed' ? <ActionPending label="Rejecting…" /> : 'Reject Request'}
+                    {reviewAction === 'Failed' ? (
+                      <ActionPending label="Rejecting…" />
+                    ) : (
+                      'Reject Request'
+                    )}
                   </button>
                   <button
                     disabled={isReviewing}
                     onClick={() => handleAction(selectedWithdrawal.id, 'Completed')}
                     className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
-                    {reviewAction === 'Completed' ? <ActionPending label="Completing withdrawal…" /> : <><MdCheckCircle className="size-4" /> Confirm Payment & Complete</>}
+                    {reviewAction === 'Completed' ? (
+                      <ActionPending label="Completing withdrawal…" />
+                    ) : (
+                      <>
+                        <MdCheckCircle className="size-4" /> Confirm Payment & Complete
+                      </>
+                    )}
                   </button>
                 </>
               )}

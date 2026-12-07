@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Banknote, Calculator, Rows3, ShieldCheck } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
+import { SectionLinks } from '@/components/dashboard/section-links';
 import { api, downloadApiFile } from '@/lib/api';
 import { notify } from '@/lib/notify';
 
@@ -211,6 +214,7 @@ export default function RevenuePage(): React.JSX.Element {
         )
         .sort((a, b) => b.date.localeCompare(a.date))
     : [];
+  const recordPagination = usePageSlice(records, 20, `${query}:${recordType}:${recordStatus}`);
   const cards = [
     [
       'Upfront fees collected',
@@ -243,6 +247,14 @@ export default function RevenuePage(): React.JSX.Element {
       description="Read-only PFRE finance report and scenario preview"
     >
       <div className="mx-auto max-w-7xl space-y-6">
+        <SectionLinks
+          items={[
+            { id: 'finance-overview', label: 'Overview', icon: Banknote },
+            { id: 'reconciliation', label: 'Reconciliation', icon: ShieldCheck },
+            { id: 'source-records', label: 'Records', icon: Rows3 },
+            { id: 'scenario', label: 'Scenario', icon: Calculator },
+          ]}
+        />
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           Staged finance view. PFRE payout processing remains closed. Allocated amounts are not
           recognized revenue or completed payments.
@@ -321,7 +333,10 @@ export default function RevenuePage(): React.JSX.Element {
         ) : null}
         {report && (
           <>
-            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <section
+              id="finance-overview"
+              className="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+            >
               {cards.map(([label, value, note]) => (
                 <div key={label} className="rounded-xl border bg-background p-4">
                   <p className="text-sm text-muted-foreground">{label}</p>
@@ -345,7 +360,7 @@ export default function RevenuePage(): React.JSX.Element {
                 </div>
               ))}
             </section>
-            <section className="rounded-xl border bg-background p-4">
+            <section id="reconciliation" className="scroll-mt-24 rounded-2xl border bg-card p-5">
               <h2 className="text-lg font-semibold">Reconciliation</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {report.counts.verifiedReceipts} verified receipts ·{' '}
@@ -370,7 +385,7 @@ export default function RevenuePage(): React.JSX.Element {
                 </p>
               )}
             </section>
-            <section className="rounded-xl border bg-background p-4">
+            <section id="source-records" className="scroll-mt-24 rounded-2xl border bg-card p-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold">Source records</h2>
@@ -423,7 +438,7 @@ export default function RevenuePage(): React.JSX.Element {
                     </tr>
                   </thead>
                   <tbody>
-                    {records.slice(0, 100).map((item) => (
+                    {recordPagination.pageItems.map((item) => (
                       <tr key={`${item.type}-${item.id}`} className="border-t">
                         <td className="whitespace-nowrap p-3">
                           {new Date(item.date).toLocaleDateString('en-NG', {
@@ -447,17 +462,12 @@ export default function RevenuePage(): React.JSX.Element {
                   </p>
                 )}
               </div>
-              {records.length > 100 && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Showing the latest 100 of {records.length} records. Export CSV for the complete
-                  range.
-                </p>
-              )}
+              <ListPagination {...recordPagination} onPageChange={recordPagination.setPage} />
             </section>
             <p className="text-sm text-muted-foreground">{report.accounting.note}</p>
           </>
         )}
-        <section className="rounded-xl border bg-background p-4">
+        <section id="scenario" className="scroll-mt-24 rounded-2xl border bg-card p-5">
           <h2 className="text-lg font-semibold">Scenario preview</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Uses the selected opportunity’s pricing version. Preview only; no published terms or

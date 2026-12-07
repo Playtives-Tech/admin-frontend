@@ -5,6 +5,22 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MdChevronRight, MdDeleteOutline, MdFileUpload } from 'react-icons/md';
+import {
+  CalendarDays,
+  ArrowLeft,
+  CircleHelp,
+  ClipboardList,
+  Eye,
+  FileText,
+  ImageIcon,
+  Layers3,
+  LockKeyhole,
+  Repeat2,
+  SlidersHorizontal,
+  Wallet,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard/shell';
 import { useAuth } from '@/components/providers/auth-provider';
 import { notify } from '@/lib/notify';
@@ -167,7 +183,17 @@ const emptyForm: FormState = {
 };
 
 const inputClass =
-  'min-h-10 rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-1 focus:ring-brand';
+  'min-h-10 rounded-xl border bg-background px-3 py-2 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15';
+const editorSections: Array<{ id: string; label: string; icon: LucideIcon }> = [
+  { id: 'pricing', label: 'Pricing', icon: Wallet },
+  { id: 'access', label: 'Access', icon: LockKeyhole },
+  { id: 'details', label: 'Details', icon: FileText },
+  { id: 'terms', label: 'Terms & dates', icon: CalendarDays },
+  { id: 'lifecycle', label: 'Lifecycle', icon: Layers3 },
+  { id: 'interest', label: 'Interest', icon: ClipboardList },
+  { id: 'rollover', label: 'Rollover', icon: Repeat2 },
+  { id: 'media', label: 'Media', icon: ImageIcon },
+];
 const money = (minor: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' }).format(minor / 100);
 const numberOrUndefined = (value: string) => (value === '' ? undefined : Number(value));
@@ -181,7 +207,11 @@ function readDraft(key: string): StoredDraft | null {
     if (!stored) return null;
     const parsed = JSON.parse(stored) as StoredDraft;
     return parsed.form && typeof parsed.form === 'object'
-      ? { form: { ...emptyForm, ...parsed.form }, baseRevision: parsed.baseRevision, pendingPricing: parsed.pendingPricing ?? null }
+      ? {
+          form: { ...emptyForm, ...parsed.form },
+          baseRevision: parsed.baseRevision,
+          pendingPricing: parsed.pendingPricing ?? null,
+        }
       : null;
   } catch {
     return null;
@@ -293,7 +323,10 @@ export function OpportunityEditor({
   const [form, setForm] = useState<FormState>({ ...emptyForm, historicalOnly: historicalMode });
   const [relatedCandidates, setRelatedCandidates] = useState<Opportunity[]>([]);
   useEffect(() => {
-    void opportunityService.list().then(setRelatedCandidates).catch(() => undefined);
+    void opportunityService
+      .list()
+      .then(setRelatedCandidates)
+      .catch(() => undefined);
   }, []);
   const [loading, setLoading] = useState(Boolean(opportunityId || copyFromId));
   const [saving, setSaving] = useState(false);
@@ -307,6 +340,7 @@ export function OpportunityEditor({
   const [draftReady, setDraftReady] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const suppressDraftPersistence = useRef(false);
+  const previewDialogRef = useRef<HTMLDialogElement>(null);
   const draftKey = `${draftStoragePrefix}${opportunityId ?? (copyFromId ? `copy-${copyFromId}` : historicalMode ? 'historical-new' : 'new')}`;
 
   useEffect(() => {
@@ -364,8 +398,11 @@ export function OpportunityEditor({
         setLoadedOpportunity(value);
         setRevision(value.revision);
         setCurrentStatus(
-          ['PUBLISHED', 'INTEREST_OPEN', 'INTEREST_CLOSED', 'COMPLETED', 'CANCELLED'].includes(value.status)
-            ? (value.status as 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED')
+          ['PUBLISHED', 'INTEREST_OPEN', 'INTEREST_CLOSED', 'COMPLETED', 'CANCELLED'].includes(
+            value.status,
+          )
+            ? (value.status as
+                'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED')
             : 'DRAFT',
         );
         if (draft?.baseRevision === value.revision) {
@@ -497,9 +534,13 @@ export function OpportunityEditor({
     hideInterestFromDashboard: form.hideInterestFromDashboard,
     historicalOnly: form.historicalOnly,
     accessMode: form.accessMode,
-    invitedMemberIds: form.accessMode === 'SELECTED_MEMBERS_ONLY'
-      ? form.invitedMemberIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean)
-      : [],
+    invitedMemberIds:
+      form.accessMode === 'SELECTED_MEMBERS_ONLY'
+        ? form.invitedMemberIds
+            .split(/[\s,]+/)
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : [],
     interestCurrency: form.interestCurrency,
     interestTargetAmount: numberOrUndefined(form.interestTargetAmount),
     showInterestProgress: form.interestModeEnabled,
@@ -519,9 +560,13 @@ export function OpportunityEditor({
     status,
   });
 
-  async function save(status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED') {
+  async function save(
+    status: 'DRAFT' | 'PUBLISHED' | 'INTEREST_OPEN' | 'INTEREST_CLOSED' | 'COMPLETED' | 'CANCELLED',
+  ) {
     if (!opportunityId && pendingPricing && status !== 'DRAFT')
-      return notify.error('Save this opportunity as a draft before submitting or publishing pricing.');
+      return notify.error(
+        'Save this opportunity as a draft before submitting or publishing pricing.',
+      );
     if (!form.title.trim() || !form.category.trim() || !form.summary.trim())
       return notify.error('Title, category and summary are required.');
     if (
@@ -544,7 +589,9 @@ export function OpportunityEditor({
                 .size !== question.options.length),
       )
     )
-      return notify.error('Each question needs a title; option questions need at least two unique options.');
+      return notify.error(
+        'Each question needs a title; option questions need at least two unique options.',
+      );
     const amountQuestions = form.interestQuestions.filter(
       (question) => question.purpose === 'participation_amount',
     );
@@ -585,7 +632,10 @@ export function OpportunityEditor({
     try {
       if (!opportunityId && pendingPricing) {
         await opportunityService.pricingPreview(pendingPricing);
-        if (pendingPricing.capitalPerUnitNaira !== Number(form.price) || pendingPricing.memberUnits !== Number(form.totalUnits))
+        if (
+          pendingPricing.capitalPerUnitNaira !== Number(form.price) ||
+          pendingPricing.memberUnits !== Number(form.totalUnits)
+        )
           throw new Error('Pricing capital and member units must match the opportunity form.');
       }
       if (opportunityId) await opportunityService.update(opportunityId, revision, payload(status));
@@ -596,7 +646,9 @@ export function OpportunityEditor({
             await opportunityService.pricingSaveDraft(created._id, pendingPricing);
           } catch (error) {
             router.push(`/opportunities/${created._id}`);
-            throw new Error(`Opportunity draft was created, but pricing was not saved: ${error instanceof Error ? error.message : 'unknown error'}. Open the draft to finish pricing.`);
+            throw new Error(
+              `Opportunity draft was created, but pricing was not saved: ${error instanceof Error ? error.message : 'unknown error'}. Open the draft to finish pricing.`,
+            );
           }
         }
       }
@@ -663,30 +715,46 @@ export function OpportunityEditor({
             ? 'New Historical Opportunity'
             : 'New Opportunity'
       }
-      description="Set the member-facing details, commercial terms, and payout settings."
+      description="Create and manage opportunity details"
     >
-      <div>
-        <div className="sticky top-16 z-20 -mx-5 mb-6 border-b bg-background/95 px-5 py-4 shadow-sm backdrop-blur lg:-mx-10 lg:px-10">
-          <div className="mx-auto max-w-6xl">
-            <nav className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-              <Link href="/opportunities">Opportunities</Link>
-              <MdChevronRight />
-              <span>{opportunityId ? 'Edit' : 'New'}</span>
+      <div className="mx-auto max-w-6xl space-y-5">
+        <div className="rounded-2xl border bg-background/95 p-4 shadow-sm backdrop-blur xl:sticky xl:top-[68px] xl:z-20">
+          <div>
+            <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-2 text-xs">
+              <Link
+                href="/opportunities"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-brand/25 bg-brand/5 px-2.5 py-1 font-semibold text-brand transition-colors hover:border-brand/40 hover:bg-brand/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <ArrowLeft aria-hidden="true" className="size-3.5" />
+                Opportunities
+              </Link>
+              <MdChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+              <span aria-current="page" className="font-medium text-foreground">
+                {opportunityId ? 'Edit' : 'New'}
+              </span>
             </nav>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl font-semibold">{form.title || 'Untitled opportunity'}</h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Fields marked * are required to save. Publishing requires complete member-facing
-                  details.
-                </p>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {isDirty
-                    ? 'Your changes are saved locally on this device.'
-                    : 'Draft recovery is ready for any changes you make.'}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="max-w-[32rem] truncate text-base font-semibold tracking-tight">
+                    {form.title || 'Untitled opportunity'}
+                  </h1>
+                  <span className="rounded-full bg-brand/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand">
+                    {currentStatus.replaceAll('_', ' ')}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {isDirty ? 'Changes saved locally' : 'Draft recovery ready'} · * Required fields
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2 [&_a]:min-h-9 [&_a]:text-xs [&_button]:min-h-9 [&_button]:text-xs">
+                <button
+                  type="button"
+                  onClick={() => previewDialogRef.current?.showModal()}
+                  className="flex items-center gap-2 rounded-xl border bg-card px-4 py-2 font-semibold text-brand transition hover:bg-brand/5"
+                >
+                  <Eye className="size-4" /> Preview
+                </button>
                 {isDirty ? (
                   <button
                     type="button"
@@ -705,19 +773,49 @@ export function OpportunityEditor({
                   </Link>
                 )}
                 {currentStatus !== 'DRAFT' ? (
-                  <><button
-                    disabled={saving || !isSuperAdmin}
-                    onClick={() => save(currentStatus)}
-                    className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {saving ? 'Saving opportunity…' : 'Save opportunity'}
-                  </button>
-                  {currentStatus === 'PUBLISHED' && isSuperAdmin ? (
-                    <>
-                      <button type="button" disabled={saving} onClick={() => { if (window.confirm('Mark this opportunity completed? Confirm settlement has been recorded.')) void save('COMPLETED'); }} className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60">Mark completed</button>
-                      <button type="button" disabled={saving} onClick={() => { if (window.confirm('Cancel this opportunity? Members will see it as cancelled.')) void save('CANCELLED'); }} className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-60">Cancel</button>
-                    </>
-                  ) : null}</>
+                  <>
+                    <button
+                      disabled={saving || !isSuperAdmin}
+                      onClick={() => save(currentStatus)}
+                      className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {saving ? 'Saving opportunity…' : 'Save opportunity'}
+                    </button>
+                    {currentStatus === 'PUBLISHED' && isSuperAdmin ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                'Mark this opportunity completed? Confirm settlement has been recorded.',
+                              )
+                            )
+                              void save('COMPLETED');
+                          }}
+                          className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                        >
+                          Mark completed
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                'Cancel this opportunity? Members will see it as cancelled.',
+                              )
+                            )
+                              void save('CANCELLED');
+                          }}
+                          className="rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-60"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : null}
+                  </>
                 ) : (
                   <>
                     <button
@@ -751,15 +849,59 @@ export function OpportunityEditor({
             </div>
           </div>
         </div>
+        <nav
+          aria-label="Opportunity editor sections"
+          className="flex gap-1 overflow-x-auto rounded-2xl border bg-card p-1.5"
+        >
+          {editorSections
+            .filter(
+              (item) =>
+                item.id !== 'pricing' ||
+                (!form.historicalOnly && !loadedOpportunity?.historicalOnly),
+            )
+            .map(({ id, label, icon: Icon }) => {
+              return (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-brand/5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  <Icon className="size-4" />
+                  {label}
+                </a>
+              );
+            })}
+        </nav>
         {!isSuperAdmin ? (
-          <p className="mx-auto mb-5 max-w-6xl rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
             Administrators can create and edit drafts. Only a super administrator can publish or
             change a live opportunity. You can still manage updates and execution stages below.
           </p>
         ) : null}
-        <div className="mx-auto grid max-w-6xl items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.62fr)]">
+        <div className="grid gap-5">
           <div className="grid gap-4">
-            {!form.historicalOnly && (!loadedOpportunity || !loadedOpportunity.historicalOnly) ? <PfrePricingPanel opportunityId={opportunityId} opportunityStatus={currentStatus} seed={{ priceNaira: Number(form.price) || 0, memberUnits: Number(form.totalUnits) || 0, minimumUnits: Number(form.minimumUnits) || 1, maximumUnitsPerMember: form.maximumUnitsPerMember ? Number(form.maximumUnitsPerMember) : null }} pendingTerms={pendingPricing} isSuperAdmin={isSuperAdmin} onPendingChange={(terms) => { setPendingPricing(terms); setIsDirty(true); }} /> : null}
+            {!form.historicalOnly && (!loadedOpportunity || !loadedOpportunity.historicalOnly) ? (
+              <div id="pricing" className="scroll-mt-20 xl:scroll-mt-56">
+                <PfrePricingPanel
+                  opportunityId={opportunityId}
+                  opportunityStatus={currentStatus}
+                  seed={{
+                    priceNaira: Number(form.price) || 0,
+                    memberUnits: Number(form.totalUnits) || 0,
+                    minimumUnits: Number(form.minimumUnits) || 1,
+                    maximumUnitsPerMember: form.maximumUnitsPerMember
+                      ? Number(form.maximumUnitsPerMember)
+                      : null,
+                  }}
+                  pendingTerms={pendingPricing}
+                  isSuperAdmin={isSuperAdmin}
+                  onPendingChange={(terms) => {
+                    setPendingPricing(terms);
+                    setIsDirty(true);
+                  }}
+                />
+              </div>
+            ) : null}
             {/* Historical owner-only creation is paused; keep the form state and backend support.
             <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
               <label className="flex items-center gap-3 font-semibold">
@@ -777,18 +919,45 @@ export function OpportunityEditor({
               </p>
             </section>
             */}
-            <section className="rounded-xl border bg-background p-5">
-              <h2 className="text-base font-semibold">Member access</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Private opportunities are visible and purchasable only by invited members.</p>
-              <label className="mt-3 block text-sm font-medium">Access mode
-                <select className={`${inputClass} mt-2 w-full`} value={form.accessMode} onChange={(event) => set('accessMode', event.target.value as FormState['accessMode'])}>
+            <section
+              id="access"
+              className="scroll-mt-20 rounded-2xl border bg-card p-5 shadow-sm xl:scroll-mt-56"
+            >
+              <div className="mb-4 flex items-start gap-3 border-b pb-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+                  <LockKeyhole className="size-[18px]" />
+                </span>
+                <div>
+                  <h2 className="text-base font-semibold">Member access</h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Control who can view and join this opportunity.
+                  </p>
+                </div>
+              </div>
+              <label className="mt-3 block text-sm font-medium">
+                Access mode
+                <select
+                  className={`${inputClass} mt-2 w-full`}
+                  value={form.accessMode}
+                  onChange={(event) =>
+                    set('accessMode', event.target.value as FormState['accessMode'])
+                  }
+                >
                   <option value="PUBLIC">All members</option>
                   <option value="SELECTED_MEMBERS_ONLY">Selected members only</option>
                 </select>
               </label>
-              {form.accessMode === 'SELECTED_MEMBERS_ONLY' ? <label className="mt-3 block text-sm font-medium">Invited member IDs (comma-separated)
-                <textarea className={`${inputClass} mt-2 w-full`} value={form.invitedMemberIds} onChange={(event) => set('invitedMemberIds', event.target.value)} placeholder="Paste member IDs" />
-              </label> : null}
+              {form.accessMode === 'SELECTED_MEMBERS_ONLY' ? (
+                <label className="mt-3 block text-sm font-medium">
+                  Invited member IDs (comma-separated)
+                  <textarea
+                    className={`${inputClass} mt-2 w-full`}
+                    value={form.invitedMemberIds}
+                    onChange={(event) => set('invitedMemberIds', event.target.value)}
+                    placeholder="Paste member IDs"
+                  />
+                </label>
+              ) : null}
             </section>
             {loadedOpportunity && !form.assetLifecycleEnabled ? (
               <ExecutionProgressPanel
@@ -800,6 +969,7 @@ export function OpportunityEditor({
               />
             ) : null}
             <Section
+              id="details"
               title="Opportunity details"
               description="What members see before they decide to participate."
             >
@@ -825,9 +995,18 @@ export function OpportunityEditor({
                   onChange={(event) => set('relatedOpportunityId', event.target.value)}
                 >
                   <option value="">None — show browse opportunities instead</option>
-                  {relatedCandidates.filter((candidate) => candidate._id !== opportunityId && candidate.status === 'PUBLISHED' && !candidate.interestModeEnabled).map((candidate) => (
-                    <option key={candidate._id} value={candidate._id}>{candidate.title}</option>
-                  ))}
+                  {relatedCandidates
+                    .filter(
+                      (candidate) =>
+                        candidate._id !== opportunityId &&
+                        candidate.status === 'PUBLISHED' &&
+                        !candidate.interestModeEnabled,
+                    )
+                    .map((candidate) => (
+                      <option key={candidate._id} value={candidate._id}>
+                        {candidate.title}
+                      </option>
+                    ))}
                 </select>
               </Field>
               <Field label="Summary *" wide>
@@ -847,13 +1026,28 @@ export function OpportunityEditor({
                 />
               </Field>
               <Field label="Underlying transaction" wide>
-                <textarea className={inputClass} rows={4} value={form.transactionSummary} onChange={(e) => set('transactionSummary', e.target.value)} />
+                <textarea
+                  className={inputClass}
+                  rows={4}
+                  value={form.transactionSummary}
+                  onChange={(e) => set('transactionSummary', e.target.value)}
+                />
               </Field>
               <Field label="Material risks" wide>
-                <textarea className={inputClass} rows={4} value={form.riskSummary} onChange={(e) => set('riskSummary', e.target.value)} />
+                <textarea
+                  className={inputClass}
+                  rows={4}
+                  value={form.riskSummary}
+                  onChange={(e) => set('riskSummary', e.target.value)}
+                />
               </Field>
               <Field label="Fees and deductions" wide>
-                <textarea className={inputClass} rows={3} value={form.feeSummary} onChange={(e) => set('feeSummary', e.target.value)} />
+                <textarea
+                  className={inputClass}
+                  rows={3}
+                  value={form.feeSummary}
+                  onChange={(e) => set('feeSummary', e.target.value)}
+                />
               </Field>
               <Field label="Member agreement (Markdown supported)" wide>
                 <textarea
@@ -877,6 +1071,7 @@ export function OpportunityEditor({
               </Field>
             </Section>
             <Section
+              id="terms"
               title="Commercial terms"
               description="Use the agreed unit price and return terms."
             >
@@ -1065,7 +1260,10 @@ export function OpportunityEditor({
                   />
                 </Field>
               )}
-              <Field label="Member profit deduction (%)" hint="Admin only. Applied to each member’s gross realised profit when a distribution is prepared. Existing approved payouts do not change.">
+              <Field
+                label="Member profit deduction (%)"
+                hint="Admin only. Applied to each member’s gross realised profit when a distribution is prepared. Existing approved payouts do not change."
+              >
                 <input
                   type="number"
                   min="0"
@@ -1138,11 +1336,20 @@ export function OpportunityEditor({
                   onChange={(e) => set('commencementDate', e.target.value)}
                 />
               </Field>
-              <Field label="Actual deployment date" hint="Observed date the deal was deployed. This does not recalculate existing maturity or payouts.">
-                <input type="date" className={inputClass} value={form.actualDeploymentAt} onChange={(e) => set('actualDeploymentAt', e.target.value)} />
+              <Field
+                label="Actual deployment date"
+                hint="Observed date the deal was deployed. This does not recalculate existing maturity or payouts."
+              >
+                <input
+                  type="date"
+                  className={inputClass}
+                  value={form.actualDeploymentAt}
+                  onChange={(e) => set('actualDeploymentAt', e.target.value)}
+                />
               </Field>
             </Section>
             <Section
+              id="lifecycle"
               title="Asset lifecycle"
               description="Use this for physical assets that become operational after funding closes."
             >
@@ -1251,6 +1458,7 @@ export function OpportunityEditor({
               <OpportunityUpdatesPanel opportunityId={opportunityId} />
             ) : null}
             <Section
+              id="interest"
               title="Interest / pre-launch"
               description="Use this for opportunities that gather interest before funding opens."
             >
@@ -1371,17 +1579,30 @@ export function OpportunityEditor({
                               className={`${inputClass} w-auto min-w-44`}
                               value={question.answerType ?? 'options'}
                               onChange={(event) =>
-                                set('interestQuestions', form.interestQuestions.map((item, index) =>
-                                  index === questionIndex
-                                    ? {
-                                        ...item,
-                                        answerType: event.target.value as 'options' | 'options_with_text' | 'text',
-                                        options: event.target.value === 'text' ? [] : item.options.length >= 2 ? item.options : ['', ''],
-                                        purpose: event.target.value === 'options' ? item.purpose : null,
-                                        amountOptions: event.target.value === 'options' ? item.amountOptions : [],
-                                      }
-                                    : item,
-                                ))
+                                set(
+                                  'interestQuestions',
+                                  form.interestQuestions.map((item, index) =>
+                                    index === questionIndex
+                                      ? {
+                                          ...item,
+                                          answerType: event.target.value as
+                                            'options' | 'options_with_text' | 'text',
+                                          options:
+                                            event.target.value === 'text'
+                                              ? []
+                                              : item.options.length >= 2
+                                                ? item.options
+                                                : ['', ''],
+                                          purpose:
+                                            event.target.value === 'options' ? item.purpose : null,
+                                          amountOptions:
+                                            event.target.value === 'options'
+                                              ? item.amountOptions
+                                              : [],
+                                        }
+                                      : item,
+                                  ),
+                                )
                               }
                             >
                               <option value="options">Options only</option>
@@ -1417,82 +1638,44 @@ export function OpportunityEditor({
                             This question asks how much the member may participate with (
                             {form.interestCurrency})
                           </label>
-                          {(question.answerType ?? 'options') !== 'text' ? <div className="mt-3 grid gap-2">
-                            {question.options.map((option, optionIndex) => (
-                              <div
-                                className="flex flex-wrap gap-2"
-                                key={`${question.id}-${optionIndex}`}
-                              >
-                                <input
-                                  className={`${inputClass} min-w-48 flex-1`}
-                                  value={option}
-                                  placeholder={`Option ${optionIndex + 1}`}
-                                  onChange={(event) =>
-                                    set(
-                                      'interestQuestions',
-                                      form.interestQuestions.map((item, index) =>
-                                        index === questionIndex
-                                          ? {
-                                              ...item,
-                                              options: item.options.map((value, currentIndex) =>
-                                                currentIndex === optionIndex
-                                                  ? event.target.value
-                                                  : value,
-                                              ),
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                                {question.purpose === 'participation_amount' ? (
-                                  <>
-                                    <input
-                                      type="number"
-                                      min="1"
-                                      aria-label={`Amount for ${option || `option ${optionIndex + 1}`}`}
-                                      placeholder="Amount; blank = custom"
-                                      className={`${inputClass} w-44`}
-                                      value={question.amountOptions?.[optionIndex]?.amount ?? ''}
-                                      onChange={(event) =>
-                                        set(
-                                          'interestQuestions',
-                                          form.interestQuestions.map((item, index) =>
-                                            index === questionIndex
-                                              ? {
-                                                  ...item,
-                                                  amountOptions: item.options.map(
-                                                    (_, currentIndex) =>
-                                                      currentIndex === optionIndex
-                                                        ? {
-                                                            amount: event.target.value
-                                                              ? Number(event.target.value)
-                                                              : null,
-                                                            minimum: event.target.value
-                                                              ? (item.amountOptions?.[currentIndex]
-                                                                  ?.minimum ?? false)
-                                                              : false,
-                                                          }
-                                                        : (item.amountOptions?.[currentIndex] ?? {
-                                                            amount: null,
-                                                            minimum: false,
-                                                          }),
-                                                  ),
-                                                }
-                                              : item,
-                                          ),
-                                        )
-                                      }
-                                    />
-                                    <label className="flex items-center gap-1 text-xs">
+                          {(question.answerType ?? 'options') !== 'text' ? (
+                            <div className="mt-3 grid gap-2">
+                              {question.options.map((option, optionIndex) => (
+                                <div
+                                  className="flex flex-wrap gap-2"
+                                  key={`${question.id}-${optionIndex}`}
+                                >
+                                  <input
+                                    className={`${inputClass} min-w-48 flex-1`}
+                                    value={option}
+                                    placeholder={`Option ${optionIndex + 1}`}
+                                    onChange={(event) =>
+                                      set(
+                                        'interestQuestions',
+                                        form.interestQuestions.map((item, index) =>
+                                          index === questionIndex
+                                            ? {
+                                                ...item,
+                                                options: item.options.map((value, currentIndex) =>
+                                                  currentIndex === optionIndex
+                                                    ? event.target.value
+                                                    : value,
+                                                ),
+                                              }
+                                            : item,
+                                        ),
+                                      )
+                                    }
+                                  />
+                                  {question.purpose === 'participation_amount' ? (
+                                    <>
                                       <input
-                                        type="checkbox"
-                                        disabled={
-                                          question.amountOptions?.[optionIndex]?.amount == null
-                                        }
-                                        checked={
-                                          question.amountOptions?.[optionIndex]?.minimum ?? false
-                                        }
+                                        type="number"
+                                        min="1"
+                                        aria-label={`Amount for ${option || `option ${optionIndex + 1}`}`}
+                                        placeholder="Amount; blank = custom"
+                                        className={`${inputClass} w-44`}
+                                        value={question.amountOptions?.[optionIndex]?.amount ?? ''}
                                         onChange={(event) =>
                                           set(
                                             'interestQuestions',
@@ -1504,10 +1687,14 @@ export function OpportunityEditor({
                                                       (_, currentIndex) =>
                                                         currentIndex === optionIndex
                                                           ? {
-                                                              amount:
-                                                                item.amountOptions?.[currentIndex]
-                                                                  ?.amount ?? null,
-                                                              minimum: event.target.checked,
+                                                              amount: event.target.value
+                                                                ? Number(event.target.value)
+                                                                : null,
+                                                              minimum: event.target.value
+                                                                ? (item.amountOptions?.[
+                                                                    currentIndex
+                                                                  ]?.minimum ?? false)
+                                                                : false,
                                                             }
                                                           : (item.amountOptions?.[currentIndex] ?? {
                                                               amount: null,
@@ -1520,38 +1707,81 @@ export function OpportunityEditor({
                                           )
                                         }
                                       />
-                                      Minimum (+)
-                                    </label>
-                                  </>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  disabled={question.options.length <= 2}
-                                  className="rounded-lg border px-3 text-xs disabled:opacity-40"
-                                  onClick={() =>
-                                    set(
-                                      'interestQuestions',
-                                      form.interestQuestions.map((item, index) =>
-                                        index === questionIndex
-                                          ? {
-                                              ...item,
-                                              options: item.options.filter(
-                                                (_, currentIndex) => currentIndex !== optionIndex,
+                                      <label className="flex items-center gap-1 text-xs">
+                                        <input
+                                          type="checkbox"
+                                          disabled={
+                                            question.amountOptions?.[optionIndex]?.amount == null
+                                          }
+                                          checked={
+                                            question.amountOptions?.[optionIndex]?.minimum ?? false
+                                          }
+                                          onChange={(event) =>
+                                            set(
+                                              'interestQuestions',
+                                              form.interestQuestions.map((item, index) =>
+                                                index === questionIndex
+                                                  ? {
+                                                      ...item,
+                                                      amountOptions: item.options.map(
+                                                        (_, currentIndex) =>
+                                                          currentIndex === optionIndex
+                                                            ? {
+                                                                amount:
+                                                                  item.amountOptions?.[currentIndex]
+                                                                    ?.amount ?? null,
+                                                                minimum: event.target.checked,
+                                                              }
+                                                            : (item.amountOptions?.[
+                                                                currentIndex
+                                                              ] ?? {
+                                                                amount: null,
+                                                                minimum: false,
+                                                              }),
+                                                      ),
+                                                    }
+                                                  : item,
                                               ),
-                                              amountOptions: item.amountOptions?.filter(
-                                                (_, currentIndex) => currentIndex !== optionIndex,
-                                              ),
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            ))}
-                          </div> : <p className="mt-3 text-xs text-muted-foreground">Members will type their answer in a text field.</p>}
+                                            )
+                                          }
+                                        />
+                                        Minimum (+)
+                                      </label>
+                                    </>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    disabled={question.options.length <= 2}
+                                    className="rounded-lg border px-3 text-xs disabled:opacity-40"
+                                    onClick={() =>
+                                      set(
+                                        'interestQuestions',
+                                        form.interestQuestions.map((item, index) =>
+                                          index === questionIndex
+                                            ? {
+                                                ...item,
+                                                options: item.options.filter(
+                                                  (_, currentIndex) => currentIndex !== optionIndex,
+                                                ),
+                                                amountOptions: item.amountOptions?.filter(
+                                                  (_, currentIndex) => currentIndex !== optionIndex,
+                                                ),
+                                              }
+                                            : item,
+                                        ),
+                                      )
+                                    }
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-3 text-xs text-muted-foreground">
+                              Members will type their answer in a text field.
+                            </p>
+                          )}
                           <div className="mt-3 flex items-center justify-between">
                             <label className="flex items-center gap-2 text-xs">
                               <input
@@ -1571,33 +1801,35 @@ export function OpportunityEditor({
                               />{' '}
                               Required
                             </label>
-                            {(question.answerType ?? 'options') !== 'text' ? <button
-                              type="button"
-                              disabled={question.options.length >= 12}
-                              className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-40"
-                              onClick={() =>
-                                set(
-                                  'interestQuestions',
-                                  form.interestQuestions.map((item, index) =>
-                                    index === questionIndex
-                                      ? {
-                                          ...item,
-                                          options: [...item.options, ''],
-                                          amountOptions:
-                                            item.purpose === 'participation_amount'
-                                              ? [
-                                                  ...(item.amountOptions ?? []),
-                                                  { amount: null, minimum: false },
-                                                ]
-                                              : item.amountOptions,
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            >
-                              Add option
-                            </button> : null}
+                            {(question.answerType ?? 'options') !== 'text' ? (
+                              <button
+                                type="button"
+                                disabled={question.options.length >= 12}
+                                className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                                onClick={() =>
+                                  set(
+                                    'interestQuestions',
+                                    form.interestQuestions.map((item, index) =>
+                                      index === questionIndex
+                                        ? {
+                                            ...item,
+                                            options: [...item.options, ''],
+                                            amountOptions:
+                                              item.purpose === 'participation_amount'
+                                                ? [
+                                                    ...(item.amountOptions ?? []),
+                                                    { amount: null, minimum: false },
+                                                  ]
+                                                : item.amountOptions,
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                              >
+                                Add option
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                       ))}
@@ -1612,6 +1844,7 @@ export function OpportunityEditor({
               ) : null}
             </Section>
             <Section
+              id="rollover"
               title="Member profit rollover"
               description="Enable this only when members may choose to add approved monthly profit to their contribution."
             >
@@ -1626,6 +1859,7 @@ export function OpportunityEditor({
               </label>
             </Section>
             <Section
+              id="media"
               title="Cover image"
               description="One optimised image used across the member app."
             >
@@ -1649,96 +1883,132 @@ export function OpportunityEditor({
               </Field>
             </Section>
           </div>
-          <aside className="sticky top-6 overflow-hidden rounded-xl border bg-background">
-            <div className="border-b px-5 py-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Live HTML preview
+        </div>
+        <dialog
+          ref={previewDialogRef}
+          aria-labelledby="opportunity-preview-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}
+          className="m-auto max-h-[min(90dvh,960px)] w-[min(760px,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-2xl border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/60"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-card px-5 py-4">
+            <h2
+              id="opportunity-preview-title"
+              className="flex items-center gap-2 text-sm font-semibold"
+            >
+              <CircleHelp className="size-4 text-brand" /> Member preview
+            </h2>
+            <button
+              type="button"
+              onClick={() => previewDialogRef.current?.close()}
+              aria-label="Close preview"
+              className="grid size-9 place-items-center rounded-xl border text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          {form.imageUrl ? (
+            <div className="relative aspect-[16/9]">
+              <Image
+                src={form.imageUrl}
+                alt={form.imageAlt || ''}
+                fill
+                className="object-cover"
+                unoptimized
+              />
+            </div>
+          ) : (
+            <div className="flex aspect-[16/9] items-center justify-center bg-muted text-sm text-muted-foreground">
+              Cover image preview
+            </div>
+          )}
+          <div className="space-y-6 p-6">
+            <div>
+              <p className="text-xs font-bold uppercase text-brand">
+                {form.category || 'Sector / industry'}
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold">{form.title || 'Opportunity title'}</h2>
+              <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                {form.summary || 'Member-facing summary will appear here.'}
               </p>
             </div>
-            {form.imageUrl ? (
-              <div className="relative aspect-[16/9]">
-                <Image
-                  src={form.imageUrl}
-                  alt={form.imageAlt || ''}
-                  fill
-                  className="object-cover"
-                  unoptimized
-                />
-              </div>
-            ) : (
-              <div className="flex aspect-[16/9] items-center justify-center bg-muted text-sm text-muted-foreground">
-                Cover image preview
-              </div>
-            )}
-            <div className="space-y-6 p-6">
-              <div>
-                <p className="text-xs font-bold uppercase text-brand">
-                  {form.category || 'Sector / industry'}
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold">{form.title || 'Opportunity title'}</h2>
-                <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
-                  {form.summary || 'Member-facing summary will appear here.'}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Fact
-                  label="Unit price"
-                  value={money(Math.round((Number(form.price) || 0) * 100))}
-                />
-                <Fact label="Projected profit" value={money(projection.profit)} />
-                <Fact
-                  label="Return schedule"
-                  value={(form.returnSchedule ?? 'MONTHLY').replaceAll('_', ' ').toLowerCase()}
-                />
-                <Fact
-                  label="Duration"
-                  value={
-                    form.termType === 'LIFE_OF_ASSET'
-                      ? 'Life of asset'
-                      : form.durationValue
-                        ? `${form.durationValue} ${(form.durationUnit ?? 'MONTHS').toLowerCase()}`
-                        : '—'
-                  }
-                />
-                {projection.monthly != null && (
-                  <Fact label="Projected monthly profit" value={money(projection.monthly)} />
-                )}
-              </div>
-              {form.about && <PreviewText title="About" text={form.about} />}{' '}
-              {form.agreement && <PreviewText title="Agreement" text={form.agreement} />}{' '}
-              {projection.nextPrincipal != null && (
-                <div className="rounded-xl bg-brand/5 p-4 text-sm">
-                  <p className="font-semibold">Member rollover illustration</p>
-                  <p className="mt-1 text-muted-foreground">
-                    Next principal: {money(projection.nextPrincipal)} · Next projected profit:{' '}
-                    {money(projection.nextProfit ?? 0)}
-                  </p>
-                </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Fact label="Unit price" value={money(Math.round((Number(form.price) || 0) * 100))} />
+              <Fact label="Projected profit" value={money(projection.profit)} />
+              <Fact
+                label="Return schedule"
+                value={(form.returnSchedule ?? 'MONTHLY').replaceAll('_', ' ').toLowerCase()}
+              />
+              <Fact
+                label="Duration"
+                value={
+                  form.termType === 'LIFE_OF_ASSET'
+                    ? 'Life of asset'
+                    : form.durationValue
+                      ? `${form.durationValue} ${(form.durationUnit ?? 'MONTHS').toLowerCase()}`
+                      : '—'
+                }
+              />
+              {projection.monthly != null && (
+                <Fact label="Projected monthly profit" value={money(projection.monthly)} />
               )}
             </div>
-          </aside>
-        </div>
+            {form.about && <PreviewText title="About" text={form.about} />}{' '}
+            {form.agreement && <PreviewText title="Agreement" text={form.agreement} />}{' '}
+            {projection.nextPrincipal != null && (
+              <div className="rounded-xl bg-brand/5 p-4 text-sm">
+                <p className="font-semibold">Member rollover illustration</p>
+                <p className="mt-1 text-muted-foreground">
+                  Next principal: {money(projection.nextPrincipal)} · Next projected profit:{' '}
+                  {money(projection.nextProfit ?? 0)}
+                </p>
+              </div>
+            )}
+          </div>
+        </dialog>
       </div>
     </DashboardShell>
   );
 }
 
 function Section({
+  id,
   title,
   description,
   children,
 }: {
+  id: string;
   title: string;
   description?: string;
   children: React.ReactNode;
 }) {
+  const Icon =
+    {
+      details: FileText,
+      terms: CalendarDays,
+      lifecycle: Layers3,
+      interest: ClipboardList,
+      rollover: Repeat2,
+      media: ImageIcon,
+    }[id] ?? SlidersHorizontal;
   return (
-    <section className="grid gap-4 rounded-xl border bg-background p-5">
-      <div className="border-b pb-3">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {description ? <p className="mt-1 text-xs text-muted-foreground">{description}</p> : null}
+    <section
+      id={id}
+      className="scroll-mt-20 rounded-2xl border bg-card p-5 shadow-sm sm:p-6 xl:scroll-mt-56"
+    >
+      <div className="mb-5 flex items-start gap-3 border-b pb-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+          <Icon className="size-[18px]" strokeWidth={1.9} />
+        </span>
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
+          {description ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          ) : null}
+        </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">{children}</div>
     </section>
   );
 }
@@ -1754,10 +2024,10 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className={`grid gap-1.5 text-sm font-medium ${wide ? 'sm:col-span-2' : ''}`}>
+    <label className={`grid gap-1.5 text-xs font-medium ${wide ? 'sm:col-span-2' : ''}`}>
       <span>{label}</span>
       {hint ? (
-        <span className="-mt-1 text-xs font-normal text-muted-foreground">{hint}</span>
+        <span className="text-[11px] font-normal leading-4 text-muted-foreground">{hint}</span>
       ) : null}
       {children}
     </label>

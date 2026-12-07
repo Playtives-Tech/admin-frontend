@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronUp, Download, UsersRound } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
 import { notify } from '@/lib/notify';
 import {
   opportunityService,
@@ -42,6 +43,7 @@ export default function InterestRegistrationsPage(): React.JSX.Element {
       ),
     [items, opportunityId, query],
   );
+  const pagination = usePageSlice(visible, 10, `${opportunityId}:${query}`);
   const summaries = useMemo(() => {
     const byCurrency = new Map<
       string,
@@ -114,8 +116,8 @@ export default function InterestRegistrationsPage(): React.JSX.Element {
       <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-semibold">Interest registrations</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h1 className="text-xl font-semibold">Interest registrations</h1>
+            <p className="mt-1 text-xs text-muted-foreground">
               {items.length} total member expression{items.length === 1 ? '' : 's'} of interest.
             </p>
           </div>
@@ -181,7 +183,7 @@ export default function InterestRegistrationsPage(): React.JSX.Element {
         ) : (
           <div className="overflow-hidden rounded-2xl border bg-background">
             <div className="divide-y lg:hidden">
-              {visible.map((item) => (
+              {pagination.pageItems.map((item) => (
                 <div key={item._id} className="p-4">
                   <p className="font-semibold">{item.userId.name}</p>
                   <p className="break-all text-xs text-muted-foreground">{item.userId.email}</p>
@@ -223,7 +225,7 @@ export default function InterestRegistrationsPage(): React.JSX.Element {
                 </tr>
               </thead>
               <tbody>
-                {visible.map((item) => (
+                {pagination.pageItems.map((item) => (
                   <Fragment key={item._id}>
                     <tr className="border-b align-top last:border-0">
                       <td className="min-w-0 px-4 py-4">
@@ -269,6 +271,7 @@ export default function InterestRegistrationsPage(): React.JSX.Element {
                 ))}
               </tbody>
             </table>
+            <ListPagination {...pagination} onPageChange={pagination.setPage} />
           </div>
         )}
       </div>

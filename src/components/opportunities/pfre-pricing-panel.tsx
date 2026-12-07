@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Info } from 'lucide-react';
+import { Info, Wallet } from 'lucide-react';
 import { notify } from '@/lib/notify';
 import {
   opportunityService,
@@ -321,14 +321,18 @@ export function PfrePricingPanel({
     );
 
   return (
-    <section className="rounded-xl border bg-background p-5">
+    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold">Pricing, Fees & Revenue — V1</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Separate, versioned finance proposal. These terms do not affect member checkout or
-            payouts yet.{!opportunityId && ' Save the opportunity as a draft to attach pricing.'}
-          </p>
+        <div className="flex items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+            <Wallet className="size-[18px]" />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold tracking-tight">Pricing, fees & revenue</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Versioned finance proposal · checkout and payouts are unchanged
+            </p>
+          </div>
         </div>
         <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
           {latest
@@ -345,7 +349,7 @@ export function PfrePricingPanel({
         </p>
       )}
       <nav
-        className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4"
+        className="mt-5 flex gap-1 overflow-x-auto rounded-xl bg-muted/50 p-1.5"
         aria-label="Pricing sections"
       >
         {pricingSections.map((section, index) => (
@@ -354,10 +358,10 @@ export function PfrePricingPanel({
             type="button"
             aria-current={activeSection === index ? 'step' : undefined}
             onClick={() => setActiveSection(index)}
-            className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:text-sm ${activeSection === index ? 'border-brand bg-brand text-brand-foreground' : 'bg-background hover:border-brand/40 hover:bg-brand/5'}`}
+            className={`flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${activeSection === index ? 'bg-brand text-brand-foreground shadow-sm' : 'text-muted-foreground hover:bg-background hover:text-foreground'}`}
           >
             <span
-              className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] ${activeSection === index ? 'bg-white/20' : 'bg-brand/10 text-brand'}`}
+              className={`grid size-5 shrink-0 place-items-center rounded-full text-[10px] ${activeSection === index ? 'bg-white/20' : 'bg-brand/10 text-brand'}`}
             >
               {index + 1}
             </span>

@@ -17,6 +17,18 @@ export type UpcomingPayout = Readonly<{
   rolloverElection: 'PAYOUT' | 'COMPOUND' | null;
   rolloverCompoundsReturns: boolean;
 }>;
+export type UpcomingOpportunity = Readonly<{
+  opportunityId: string;
+  title: string;
+  nextDueAt: string;
+  lastDueAt: string;
+  ownershipCount: number;
+  memberCount: number;
+  overdueCount: number;
+  capitalMinorUnits: number;
+  estimatedReturnMinorUnits: number;
+  unestimatedCount: number;
+}>;
 export type MaturityPayout = Readonly<{
   _id: string;
   userId: Readonly<{ _id: string; name: string; email: string }>;
@@ -103,11 +115,19 @@ export type DuePayoutProcessingResult = Readonly<{
 
 const keys = new Map<string, string>();
 export const payoutService = {
-  upcoming: (page = 1) =>
+  upcoming: (page = 1, opportunityId?: string) =>
     api<{
       items: UpcomingPayout[];
       pagination: { page: number; totalItems: number; totalPages: number };
-    }>(`/v1/admin/payouts/upcoming?page=${page}&limit=20`, { cache: 'no-store' }),
+    }>(
+      `/v1/admin/payouts/upcoming?${new URLSearchParams({ page: String(page), limit: '20', ...(opportunityId ? { opportunityId } : {}) })}`,
+      { cache: 'no-store' },
+    ),
+  upcomingOpportunities: (page = 1) =>
+    api<{
+      items: UpcomingOpportunity[];
+      pagination: { page: number; totalItems: number; totalPages: number };
+    }>(`/v1/admin/payouts/upcoming/opportunities?page=${page}&limit=12`, { cache: 'no-store' }),
   processDue: () =>
     api<DuePayoutProcessingResult>('/v1/admin/payouts/process-due', {
       method: 'POST',

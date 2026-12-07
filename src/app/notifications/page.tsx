@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
+import { SectionLinks } from '@/components/dashboard/section-links';
 import { RichMarkdownEditor } from '@/components/blog/rich-markdown-editor';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/notify';
@@ -110,8 +112,7 @@ const templates: ReadonlyArray<{
   {
     reason: 'Opportunity update',
     subject: 'An opportunity you follow has an update',
-    message:
-      'There is a new update for an opportunity you follow. Open Playtives to review it.',
+    message: 'There is a new update for an opportunity you follow. Open Playtives to review it.',
   },
   {
     reason: 'KYC reminder',
@@ -144,6 +145,7 @@ export default function NotificationsPage(): React.JSX.Element {
   const [csvDuplicateCount, setCsvDuplicateCount] = useState(0);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [campaigns, setCampaigns] = useState<NotificationCampaign[]>([]);
+  const campaignPagination = usePageSlice(campaigns, 10);
   const [preview, setPreview] = useState<NotificationPreview | null>(null);
   const [emailPreviewHtml, setEmailPreviewHtml] = useState('');
   const [messagePreviewHtml, setMessagePreviewHtml] = useState('');
@@ -178,7 +180,10 @@ export default function NotificationsPage(): React.JSX.Element {
   useEffect(() => {
     if (!campaigns.some((campaign) => campaign.status === 'PROCESSING')) return;
     const timer = window.setInterval(() => {
-      void notificationService.campaigns().then(setCampaigns).catch(() => undefined);
+      void notificationService
+        .campaigns()
+        .then(setCampaigns)
+        .catch(() => undefined);
     }, 10_000);
     return () => window.clearInterval(timer);
   }, [campaigns]);
@@ -215,11 +220,24 @@ export default function NotificationsPage(): React.JSX.Element {
       title: subject.trim(),
       message: message.trim(),
       messageFormat: 'MARKDOWN',
-      ...(selectedAudiences.includes('opportunity-subscribers') && opportunity ? { opportunityId: opportunity } : {}),
-      ...(selectedAudiences.includes('specific-members') && specificMemberEmails.length ? { specificEmails: specificMemberEmails } : {}),
+      ...(selectedAudiences.includes('opportunity-subscribers') && opportunity
+        ? { opportunityId: opportunity }
+        : {}),
+      ...(selectedAudiences.includes('specific-members') && specificMemberEmails.length
+        ? { specificEmails: specificMemberEmails }
+        : {}),
       ...(selectedAudiences.includes('csv-emails') ? { csvEmails } : {}),
     }),
-    [channels, csvEmails, message, opportunity, reason, selectedAudiences, specificMemberEmails, subject],
+    [
+      channels,
+      csvEmails,
+      message,
+      opportunity,
+      reason,
+      selectedAudiences,
+      specificMemberEmails,
+      subject,
+    ],
   );
 
   useEffect(() => setPreview(null), [campaignInput]);
@@ -230,16 +248,28 @@ export default function NotificationsPage(): React.JSX.Element {
     if (!subject.trim() || !message.trim()) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void notificationService.previewEmail({
-        ...campaignInput,
-        audiences: campaignInput.audiences.length ? campaignInput.audiences : ['all-active'],
-      }).then(({ html, messageHtml }) => {
-        if (!cancelled) { setEmailPreviewHtml(html); setMessagePreviewHtml(messageHtml ?? ''); }
-      }).catch(() => {
-        if (!cancelled) { setEmailPreviewHtml(''); setMessagePreviewHtml(''); }
-      });
+      void notificationService
+        .previewEmail({
+          ...campaignInput,
+          audiences: campaignInput.audiences.length ? campaignInput.audiences : ['all-active'],
+        })
+        .then(({ html, messageHtml }) => {
+          if (!cancelled) {
+            setEmailPreviewHtml(html);
+            setMessagePreviewHtml(messageHtml ?? '');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setEmailPreviewHtml('');
+            setMessagePreviewHtml('');
+          }
+        });
     }, 500);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [campaignInput, channels, message, subject]);
 
   function toggleAudience(audienceId: AudienceId): void {
@@ -248,11 +278,16 @@ export default function NotificationsPage(): React.JSX.Element {
         return current.filter((currentAudience) => currentAudience !== audienceId);
       return [...current, audienceId];
     });
-    if (audienceId === 'csv-emails') setChannels((current) => current.includes('email') ? current : [...current, 'email']);
+    if (audienceId === 'csv-emails')
+      setChannels((current) => (current.includes('email') ? current : [...current, 'email']));
   }
 
   function toggleChannel(channel: DeliveryChannel): void {
-    if (channel === 'email' && selectedAudiences.includes('csv-emails') && channels.includes('email')) {
+    if (
+      channel === 'email' &&
+      selectedAudiences.includes('csv-emails') &&
+      channels.includes('email')
+    ) {
       notify.error('CSV recipients require email delivery. Remove that audience first.');
       return;
     }
@@ -272,17 +307,28 @@ export default function NotificationsPage(): React.JSX.Element {
     setCsvDuplicateCount(0);
     setCsvFileName('');
     setPreview(null);
-    if (!/\.csv$/i.test(file.name)) { notify.error('Choose a .csv file.'); return; }
-    if (file.size > 5 * 1024 * 1024) { notify.error('Keep the CSV under 5 MB.'); return; }
+    if (!/\.csv$/i.test(file.name)) {
+      notify.error('Choose a .csv file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      notify.error('Keep the CSV under 5 MB.');
+      return;
+    }
     try {
       const parsed = parseEmailCsv(await file.text());
-      if (!parsed.emails.length) throw new Error('The CSV does not contain any valid email addresses.');
-      if (parsed.emails.length > 5000) throw new Error('Use a CSV with at most 5,000 unique email addresses.');
+      if (!parsed.emails.length)
+        throw new Error('The CSV does not contain any valid email addresses.');
+      if (parsed.emails.length > 5000)
+        throw new Error('Use a CSV with at most 5,000 unique email addresses.');
       setCsvEmails(parsed.emails);
       setCsvInvalid(parsed.invalid);
       setCsvDuplicateCount(parsed.duplicates);
       setCsvFileName(file.name);
-      if (parsed.invalid.length) notify.error(`Correct ${parsed.invalid.length} invalid CSV row${parsed.invalid.length === 1 ? '' : 's'} before review.`);
+      if (parsed.invalid.length)
+        notify.error(
+          `Correct ${parsed.invalid.length} invalid CSV row${parsed.invalid.length === 1 ? '' : 's'} before review.`,
+        );
     } catch (error: unknown) {
       notify.error(error instanceof Error ? error.message : 'Unable to read the CSV.');
     }
@@ -304,7 +350,8 @@ export default function NotificationsPage(): React.JSX.Element {
     if (!message.trim()) return 'Write a message before continuing.';
     if (message.length > 30000) return 'Keep the message under 30,000 characters.';
     if (uploadingImage) return 'Wait for the image upload to finish.';
-    if (selectedAudiences.includes('specific-members') && invalidSpecificMemberEmails.length) return 'Correct the invalid member email addresses.';
+    if (selectedAudiences.includes('specific-members') && invalidSpecificMemberEmails.length)
+      return 'Correct the invalid member email addresses.';
     if (selectedAudiences.includes('specific-members') && !specificMemberEmails.length)
       return 'Enter at least one specific member email.';
     if (selectedAudiences.includes('csv-emails') && !csvEmails.length)
@@ -340,13 +387,20 @@ export default function NotificationsPage(): React.JSX.Element {
     try {
       const result = await notificationService.send(campaignInput);
       if (result.status === 'PROCESSING') {
-        notify.success(`Campaign queued for ${result.recipientCount} unique recipients.`, { description: 'Email delivery continues in the background. Follow its progress in notification history.' });
-      } else {
-        notify.success(`Notification sent to ${result.recipientCount} unique recipient${result.recipientCount === 1 ? '' : 's'}.`, {
-          description: result.emailFailedCount > 0
-            ? `${result.emailFailedCount} email${result.emailFailedCount === 1 ? '' : 's'} could not be delivered; in-app delivery was preserved.`
-            : 'Delivery was recorded successfully.',
+        notify.success(`Campaign queued for ${result.recipientCount} unique recipients.`, {
+          description:
+            'Email delivery continues in the background. Follow its progress in notification history.',
         });
+      } else {
+        notify.success(
+          `Notification sent to ${result.recipientCount} unique recipient${result.recipientCount === 1 ? '' : 's'}.`,
+          {
+            description:
+              result.emailFailedCount > 0
+                ? `${result.emailFailedCount} email${result.emailFailedCount === 1 ? '' : 's'} could not be delivered; in-app delivery was preserved.`
+                : 'Delivery was recorded successfully.',
+          },
+        );
       }
       setPreview(null);
       setCampaigns(await notificationService.campaigns());
@@ -363,30 +417,21 @@ export default function NotificationsPage(): React.JSX.Element {
       description="Create targeted member messages across in-app notifications and email."
     >
       <div className="mx-auto max-w-7xl space-y-6">
-        <section className="overflow-hidden rounded-2xl border border-brand/20 bg-gradient-to-br from-brand to-brand/80 text-brand-foreground shadow-sm">
-          <div className="flex flex-col gap-5 px-6 py-7 sm:px-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-foreground/70">
-                Member communications
-              </p>
-              <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                Reach the right members with the right update.
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-brand-foreground/75">
-                Build a campaign from reusable audiences, channels, and message templates. Preview
-                the exact audience before sending and review every delivery afterward.
-              </p>
-            </div>
-            <div className="inline-flex items-center gap-2 self-start rounded-full border border-brand-foreground/20 bg-brand-foreground/10 px-3 py-1.5 text-xs font-semibold lg:self-auto">
-              <FileText className="size-3.5" />
-              Live delivery workspace
-            </div>
-          </div>
-        </section>
+        <SectionLinks
+          items={[
+            { id: 'audience', label: 'Audience', icon: UsersRound },
+            { id: 'delivery', label: 'Delivery', icon: Mail },
+            { id: 'message', label: 'Message', icon: FileText },
+            { id: 'history', label: 'History', icon: BellRing },
+          ]}
+        />
 
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="space-y-6">
-            <section className="app-surface rounded-2xl border p-5 shadow-sm sm:p-6">
+            <section
+              id="audience"
+              className="app-surface scroll-mt-24 rounded-2xl border p-5 shadow-sm sm:p-6"
+            >
               <SectionHeading
                 count="01"
                 title="Choose your audience"
@@ -520,17 +565,74 @@ export default function NotificationsPage(): React.JSX.Element {
               ) : null}
               {selectedAudiences.includes('csv-emails') ? (
                 <div className="mt-4 rounded-xl border border-brand/20 bg-brand/5 p-4">
-                  <label className="block text-sm font-semibold text-foreground" htmlFor="notification-csv">Upload an email CSV</label>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">Use a column named Email, or a single column of email addresses. Up to 5,000 unique addresses. People without accounts receive email only. Large campaigns continue in the background.</p>
-                  <input id="notification-csv" type="file" accept=".csv,text/csv" className="mt-3 block w-full rounded-lg border bg-background p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand/10 file:px-3 file:py-1.5 file:font-semibold file:text-brand" onChange={(event) => { void loadCsv(event.target.files?.[0]); event.currentTarget.value = ''; }} />
-                  {csvFileName ? <p className="mt-3 text-xs font-semibold text-foreground">{csvFileName} · {csvEmails.length} unique email{csvEmails.length === 1 ? '' : 's'}{csvDuplicateCount ? ` · ${csvDuplicateCount} duplicate${csvDuplicateCount === 1 ? '' : 's'} removed` : ''}</p> : null}
-                  {csvInvalid.length ? <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"><p className="font-semibold">{csvInvalid.length} invalid row{csvInvalid.length === 1 ? '' : 's'} — correct and upload again</p><ul className="mt-1 max-h-28 overflow-auto">{csvInvalid.map((row) => <li key={row}>{row}</li>)}</ul></div> : null}
-                  {csvEmails.length ? <div className="mt-3 max-h-48 overflow-auto rounded-lg border bg-background p-3" aria-label="CSV email preview"><p className="mb-2 text-xs font-semibold text-foreground">CSV address preview</p><ul className="space-y-1 text-xs text-muted-foreground">{csvEmails.map((email) => <li className="break-all" key={email}>{email}</li>)}</ul></div> : null}
+                  <label
+                    className="block text-sm font-semibold text-foreground"
+                    htmlFor="notification-csv"
+                  >
+                    Upload an email CSV
+                  </label>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Use a column named Email, or a single column of email addresses. Up to 5,000
+                    unique addresses. People without accounts receive email only. Large campaigns
+                    continue in the background.
+                  </p>
+                  <input
+                    id="notification-csv"
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="mt-3 block w-full rounded-lg border bg-background p-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand/10 file:px-3 file:py-1.5 file:font-semibold file:text-brand"
+                    onChange={(event) => {
+                      void loadCsv(event.target.files?.[0]);
+                      event.currentTarget.value = '';
+                    }}
+                  />
+                  {csvFileName ? (
+                    <p className="mt-3 text-xs font-semibold text-foreground">
+                      {csvFileName} · {csvEmails.length} unique email
+                      {csvEmails.length === 1 ? '' : 's'}
+                      {csvDuplicateCount
+                        ? ` · ${csvDuplicateCount} duplicate${csvDuplicateCount === 1 ? '' : 's'} removed`
+                        : ''}
+                    </p>
+                  ) : null}
+                  {csvInvalid.length ? (
+                    <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                      <p className="font-semibold">
+                        {csvInvalid.length} invalid row{csvInvalid.length === 1 ? '' : 's'} —
+                        correct and upload again
+                      </p>
+                      <ul className="mt-1 max-h-28 overflow-auto">
+                        {csvInvalid.map((row) => (
+                          <li key={row}>{row}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {csvEmails.length ? (
+                    <div
+                      className="mt-3 max-h-48 overflow-auto rounded-lg border bg-background p-3"
+                      aria-label="CSV email preview"
+                    >
+                      <p className="mb-2 text-xs font-semibold text-foreground">
+                        CSV address preview
+                      </p>
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        {csvEmails.map((email) => (
+                          <li className="break-all" key={email}>
+                            {email}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </section>
 
-            <section className="app-surface rounded-2xl border p-5 shadow-sm sm:p-6">
+            <section
+              id="delivery"
+              className="app-surface scroll-mt-24 rounded-2xl border p-5 shadow-sm sm:p-6"
+            >
               <SectionHeading
                 count="02"
                 title="Set delivery and purpose"
@@ -571,45 +673,81 @@ export default function NotificationsPage(): React.JSX.Element {
               </label>
             </section>
 
-            <section className="app-surface rounded-2xl border p-5 shadow-sm sm:p-6">
+            <section
+              id="message"
+              className="app-surface scroll-mt-24 rounded-2xl border p-5 shadow-sm sm:p-6"
+            >
               <SectionHeading
                 count="03"
                 title="Write your message"
                 description="Write the title and message exactly as members should read them."
               />
               <label className="mt-5 block text-sm font-medium text-foreground">
-                  Notification title {channels.includes('email') ? '/ email subject' : ''}
-                  <input
-                    className="mt-1.5 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-                    onChange={(event) => setSubject(event.target.value)}
-                    placeholder="Write a clear notification title"
-                    value={subject}
-                  />
+                Notification title {channels.includes('email') ? '/ email subject' : ''}
+                <input
+                  className="mt-1.5 h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  onChange={(event) => setSubject(event.target.value)}
+                  placeholder="Write a clear notification title"
+                  value={subject}
+                />
               </label>
               <div className="mt-5 flex items-center justify-between gap-3">
                 <label className="text-sm font-medium text-foreground">Message</label>
-                <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted" onClick={() => setShowMarkdownSource((current) => !current)}>
+                <button
+                  type="button"
+                  className="rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
+                  onClick={() => setShowMarkdownSource((current) => !current)}
+                >
                   {showMarkdownSource ? 'Visual editor' : 'Edit Markdown'}
                 </button>
               </div>
               {showMarkdownSource ? (
-                <textarea aria-label="Message Markdown source" className="mt-2 min-h-64 w-full resize-y rounded-xl border bg-background p-4 font-mono text-sm leading-6 outline-none focus:ring-2 focus:ring-brand/30" value={message} onChange={(event) => setMessage(event.target.value)} />
+                <textarea
+                  aria-label="Message Markdown source"
+                  className="mt-2 min-h-64 w-full resize-y rounded-xl border bg-background p-4 font-mono text-sm leading-6 outline-none focus:ring-2 focus:ring-brand/30"
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                />
               ) : (
-                <RichMarkdownEditor value={message} onChange={setMessage} onUploadImage={uploadMessageImage} uploading={uploadingImage} allowVideo={false} contentLabel="Notification message" />
+                <RichMarkdownEditor
+                  value={message}
+                  onChange={setMessage}
+                  onUploadImage={uploadMessageImage}
+                  uploading={uploadingImage}
+                  allowVideo={false}
+                  contentLabel="Notification message"
+                />
               )}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/55 px-4 py-3 text-xs text-muted-foreground">
-                <span>Formatting, links and uploaded images appear in email and the in-app message. HTML import converts supported elements to Markdown.</span>
-                <span className="font-medium text-foreground">{message.length} / 30,000 characters</span>
+                <span>
+                  Formatting, links and uploaded images appear in email and the in-app message. HTML
+                  import converts supported elements to Markdown.
+                </span>
+                <span className="font-medium text-foreground">
+                  {message.length} / 30,000 characters
+                </span>
               </div>
               {channels.includes('email') ? (
                 <div className="mt-5 min-w-0">
                   <p className="text-sm font-semibold">Delivered email preview</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Sample recipient: Alex. The layout below uses the delivery template.</p>
-                  <p className="mt-3 break-words rounded-t-xl border border-b-0 bg-muted/40 px-3 py-2 text-xs"><span className="text-muted-foreground">Subject:</span> {subject || 'Email subject'}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Sample recipient: Alex. The layout below uses the delivery template.
+                  </p>
+                  <p className="mt-3 break-words rounded-t-xl border border-b-0 bg-muted/40 px-3 py-2 text-xs">
+                    <span className="text-muted-foreground">Subject:</span>{' '}
+                    {subject || 'Email subject'}
+                  </p>
                   {emailPreviewHtml ? (
-                    <iframe title="Delivered email preview" sandbox="" srcDoc={emailPreviewHtml} className="h-[580px] w-full rounded-b-xl border bg-white" />
+                    <iframe
+                      title="Delivered email preview"
+                      sandbox=""
+                      srcDoc={emailPreviewHtml}
+                      className="h-[580px] w-full rounded-b-xl border bg-white"
+                    />
                   ) : (
-                    <div className="grid h-40 place-items-center rounded-b-xl border text-xs text-muted-foreground">Enter a title and message to preview the email.</div>
+                    <div className="grid h-40 place-items-center rounded-b-xl border text-xs text-muted-foreground">
+                      Enter a title and message to preview the email.
+                    </div>
                   )}
                 </div>
               ) : null}
@@ -624,7 +762,9 @@ export default function NotificationsPage(): React.JSX.Element {
                 </span>
                 <div>
                   <h2 className="font-semibold">Campaign preview</h2>
-                  <p className="text-xs text-muted-foreground">Review recipients before delivery.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Review recipients before delivery.
+                  </p>
                 </div>
               </div>
 
@@ -666,10 +806,23 @@ export default function NotificationsPage(): React.JSX.Element {
                 </div>
               </dl>
 
-              {!channels.includes('email') ? <div className="mt-5 rounded-xl border border-dashed bg-muted/25 p-3.5">
-                <p className="mb-2 text-xs font-semibold text-muted-foreground">In-app message preview</p>
-                {messagePreviewHtml ? <div className="max-h-64 overflow-auto break-words text-xs leading-5 text-foreground [&_img]:max-w-full" dangerouslySetInnerHTML={{ __html: messagePreviewHtml }} /> : <p className="whitespace-pre-line text-xs leading-5 text-foreground">{message || 'Your message preview will appear here.'}</p>}
-              </div> : null}
+              {!channels.includes('email') ? (
+                <div className="mt-5 rounded-xl border border-dashed bg-muted/25 p-3.5">
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                    In-app message preview
+                  </p>
+                  {messagePreviewHtml ? (
+                    <div
+                      className="max-h-64 overflow-auto break-words text-xs leading-5 text-foreground [&_img]:max-w-full"
+                      dangerouslySetInnerHTML={{ __html: messagePreviewHtml }}
+                    />
+                  ) : (
+                    <p className="whitespace-pre-line text-xs leading-5 text-foreground">
+                      {message || 'Your message preview will appear here.'}
+                    </p>
+                  )}
+                </div>
+              ) : null}
 
               {preview ? (
                 <div className="mt-4 rounded-xl border border-brand/25 bg-brand/5 p-3.5 text-sm">
@@ -677,11 +830,33 @@ export default function NotificationsPage(): React.JSX.Element {
                     {preview.recipientCount} unique recipient
                     {preview.recipientCount === 1 ? '' : 's'}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{[
-                    channels.includes('inApp') ? `${preview.inAppRecipientCount} registered accounts for in-app delivery` : null,
-                    channels.includes('email') ? `${preview.emailRecipientCount} unique addresses for email delivery` : null,
-                  ].filter(Boolean).join(' · ')}</p>
-                  {preview.csvPreview.length ? <div className="mt-3 max-h-40 overflow-auto rounded-lg border bg-background p-2"><p className="mb-1 text-xs font-semibold">CSV delivery preview</p>{preview.csvPreview.map((entry) => <p className="break-all text-xs text-muted-foreground" key={entry.email}>{entry.email} · {entry.type === 'registered' ? 'registered' : entry.type === 'skipped' ? 'skipped: existing ineligible account' : 'email only'}</p>)}</div> : null}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[
+                      channels.includes('inApp')
+                        ? `${preview.inAppRecipientCount} registered accounts for in-app delivery`
+                        : null,
+                      channels.includes('email')
+                        ? `${preview.emailRecipientCount} unique addresses for email delivery`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  {preview.csvPreview.length ? (
+                    <div className="mt-3 max-h-40 overflow-auto rounded-lg border bg-background p-2">
+                      <p className="mb-1 text-xs font-semibold">CSV delivery preview</p>
+                      {preview.csvPreview.map((entry) => (
+                        <p className="break-all text-xs text-muted-foreground" key={entry.email}>
+                          {entry.email} ·{' '}
+                          {entry.type === 'registered'
+                            ? 'registered'
+                            : entry.type === 'skipped'
+                              ? 'skipped: existing ineligible account'
+                              : 'email only'}
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
                   {preview.unmatchedSpecificEmails.length ? (
                     <p className="mt-1 text-xs leading-5 text-amber-700">
                       {preview.unmatchedSpecificEmails.length} specific email
@@ -697,7 +872,12 @@ export default function NotificationsPage(): React.JSX.Element {
               ) : null}
 
               <button
-                disabled={loadingPreview || sending || uploadingImage || Boolean(preview && !preview.recipientCount)}
+                disabled={
+                  loadingPreview ||
+                  sending ||
+                  uploadingImage ||
+                  Boolean(preview && !preview.recipientCount)
+                }
                 className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                 onClick={() => void (preview ? sendCampaign() : reviewCampaign())}
                 type="button"
@@ -731,7 +911,10 @@ export default function NotificationsPage(): React.JSX.Element {
           </aside>
         </div>
 
-        <section className="app-surface rounded-2xl border p-5 text-sm shadow-sm">
+        <section
+          id="history"
+          className="app-surface scroll-mt-24 rounded-2xl border p-5 text-sm shadow-sm"
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-semibold text-foreground">Notification history</p>
@@ -753,7 +936,7 @@ export default function NotificationsPage(): React.JSX.Element {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {campaigns.map((campaign) => (
+                  {campaignPagination.pageItems.map((campaign) => (
                     <tr key={campaign._id}>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-foreground">{campaign.title}</p>
@@ -768,14 +951,16 @@ export default function NotificationsPage(): React.JSX.Element {
                           .join(' + ')}
                       </td>
                       <td className="px-4 py-3">
-                        <span className={cn(
-                          'rounded-full px-2 py-1 text-[11px] font-semibold',
-                          campaign.status === 'COMPLETED'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : campaign.status === 'PARTIAL'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-red-50 text-red-700',
-                        )}>
+                        <span
+                          className={cn(
+                            'rounded-full px-2 py-1 text-[11px] font-semibold',
+                            campaign.status === 'COMPLETED'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : campaign.status === 'PARTIAL'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-red-50 text-red-700',
+                          )}
+                        >
                           {campaign.status.toLowerCase()}
                         </span>
                         {campaign.emailFailedCount ? (
@@ -783,7 +968,11 @@ export default function NotificationsPage(): React.JSX.Element {
                             {campaign.emailFailedCount} email failed
                           </p>
                         ) : null}
-                        {campaign.status === 'PROCESSING' ? <p className="mt-1 text-[11px] text-muted-foreground">{campaign.emailDeliveredCount} of {campaign.recipientCount} emails sent</p> : null}
+                        {campaign.status === 'PROCESSING' ? (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            {campaign.emailDeliveredCount} of {campaign.recipientCount} emails sent
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
                         {new Intl.DateTimeFormat('en-NG', {
@@ -795,6 +984,7 @@ export default function NotificationsPage(): React.JSX.Element {
                   ))}
                 </tbody>
               </table>
+              <ListPagination {...campaignPagination} onPageChange={campaignPagination.setPage} />
             </div>
           ) : (
             <p className="mt-4 rounded-xl bg-muted/35 px-4 py-5 text-center text-xs text-muted-foreground">

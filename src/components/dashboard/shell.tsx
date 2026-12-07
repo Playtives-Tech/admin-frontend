@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { useRequireAuth } from '@/hooks/use-require-auth';
@@ -23,6 +23,25 @@ export function DashboardShell({
   const { user } = useAuth();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem('admin-sidebar-collapsed') === 'true');
+    } catch {
+      // Navigation remains available when browser storage is disabled.
+    }
+  }, []);
+
+  const toggleSidebar = (): void => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem('admin-sidebar-collapsed', String(next));
+    } catch {
+      // The current session can still collapse the sidebar.
+    }
+  };
 
   if (!ready) {
     return (
@@ -44,29 +63,33 @@ export function DashboardShell({
       <DashboardSidebar
         mobileOpen={mobileMenuOpen}
         onMobileClose={() => setMobileMenuOpen(false)}
+        desktopCollapsed={sidebarCollapsed}
+        onDesktopToggle={toggleSidebar}
       />
 
-      <div className="lg:ml-72">
+      <div className={sidebarCollapsed ? 'lg:ml-20' : 'lg:ml-72'}>
         {/* Top header */}
-        <header className="app-surface sticky top-0 z-10 flex min-h-16 items-center gap-3 border-b px-4 py-2 backdrop-blur sm:px-5 lg:px-10">
-          <button
-            type="button"
-            aria-label="Open admin menu"
-            aria-expanded={mobileMenuOpen}
-            aria-controls="admin-sidebar"
-            onClick={() => setMobileMenuOpen(true)}
-            className="grid size-10 shrink-0 place-items-center rounded-lg border bg-background text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:hidden"
-          >
-            <Menu className="size-5" />
-          </button>
-          <div className="min-w-0">
-            <h1 className="font-sans text-base font-semibold">{title}</h1>
-            {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        <header className="app-surface sticky top-0 z-10 border-b px-4 py-3 sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1600px] items-center gap-3">
+            <button
+              type="button"
+              aria-label="Open admin menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="admin-sidebar"
+              onClick={() => setMobileMenuOpen(true)}
+              className="grid size-10 shrink-0 place-items-center rounded-xl border bg-background text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:hidden"
+            >
+              <Menu className="size-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-sans text-lg font-semibold tracking-tight">{title}</h1>
+              {description && <p className="text-xs text-muted-foreground">{description}</p>}
+            </div>
           </div>
         </header>
 
         {/* Page content */}
-        <main className="px-4 py-8 sm:px-5 lg:px-10">
+        <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8">
           {permitted ? children : <p role="alert">You do not have access to this section.</p>}
         </main>
       </div>

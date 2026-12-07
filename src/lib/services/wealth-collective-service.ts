@@ -5,6 +5,7 @@ export type WealthCollectiveCycle = Readonly<{
   number: number;
   startsAt: string;
   endsAt: string;
+  reconciliationOpensAt?: string | null;
   firstWindowOpensAt?: string | null;
   firstWindowClosesAt: string | null;
   secondWindowOpensAt: string | null;
@@ -105,6 +106,9 @@ export type WealthCollectiveOverview = Readonly<{
   programme: WealthCollectiveProgramme | null;
   cycles: WealthCollectiveCycle[];
   memberWalletBalanceMinorUnits: number;
+  currentDeployedCapitalMinorUnits: number;
+  currentDeployedMemberCount: number;
+  futureRolloverMinorUnits: number;
   committedCapitalMinorUnits: number;
   reservedContributionMinorUnits: number;
   settledAmountMinorUnits: number;
@@ -117,6 +121,7 @@ export type WealthCollectiveOverview = Readonly<{
     fundsAddedMinorUnits: number;
     deployedMinorUnits: number;
     currentlyReservedMinorUnits: number;
+    returnedUndeployedMinorUnits: number;
     paidOutMinorUnits: number;
     previousFundsAddedMinorUnits: number;
     previousDeployedMinorUnits: number;
@@ -281,6 +286,11 @@ export const wealthCollectiveService = {
     api(`/v1/admin/collectives/cycles/${cycleId}/reconcile`, {
       method: 'POST',
       body: JSON.stringify({ actualReturnRateBps, ...(previewDigest ? { previewDigest } : {}) }),
+    }),
+  updateReconciliationTime: (cycleId: string, time: string | null) =>
+    api<WealthCollectiveCycle>(`/v1/admin/collectives/cycles/${cycleId}/reconciliation-time`, {
+      method: 'PATCH',
+      body: JSON.stringify({ time }),
     }),
   listTrades: (cycleId: string) =>
     api<CollectiveTrade[]>(`/v1/admin/collectives/cycles/${cycleId}/trades`, { cache: 'no-store' }),

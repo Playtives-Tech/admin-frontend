@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BadgeCheck, MailCheck, Send } from 'lucide-react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { ListPagination, usePageSlice } from '@/components/dashboard/list-pagination';
 import { notify } from '@/lib/notify';
 import {
   getNameChangeRequests,
@@ -64,6 +65,7 @@ export default function NameChangeRequestsPage(): React.JSX.Element {
   };
 
   const pending = items.filter((item) => item.status === 'PENDING').length;
+  const pagination = usePageSlice(items, 10, JSON.stringify(range));
   return (
     <DashboardShell
       title="Name change requests"
@@ -101,7 +103,7 @@ export default function NameChangeRequestsPage(): React.JSX.Element {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {items.map((item) => (
+              {pagination.pageItems.map((item) => (
                 <tr key={item.id} className="hover:bg-muted/20">
                   <td className="px-4 py-3">
                     <p className="font-semibold text-foreground">{item.user.name}</p>
@@ -197,6 +199,7 @@ export default function NameChangeRequestsPage(): React.JSX.Element {
               ) : null}
             </tbody>
           </table>
+          <ListPagination {...pagination} onPageChange={pagination.setPage} />
         </section>
       </div>
     </DashboardShell>
