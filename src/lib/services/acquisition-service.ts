@@ -63,8 +63,19 @@ export type AcquisitionStats = Readonly<{
   totalUnits: number;
   totalAmountMinorUnits: number;
 }>;
+export type InternalCloseResult = Readonly<{
+  candidates: number;
+  reversed: number;
+  skippedWalletDebits: number;
+  skippedOther: number;
+}>;
 
 export const acquisitionService = {
+  closeInternalAfterSettlement: (opportunityId: string) =>
+    api<InternalCloseResult>(
+      `/v1/admin/acquisitions/internal/close-after-settlement/${encodeURIComponent(opportunityId)}`,
+      { method: 'POST' },
+    ),
   reclassify: (ownershipId: string, input: { isInternal: boolean; reason: string }) =>
     api<AdminAcquisition>(
       `/v1/admin/acquisitions/${encodeURIComponent(ownershipId)}/classification`,

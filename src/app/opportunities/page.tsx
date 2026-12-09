@@ -184,7 +184,8 @@ export default function OpportunitiesPage(): React.JSX.Element {
                       (item.pendingOwnershipCount ?? 0) > 0 ||
                       (item.unpaidCapitalCount ?? 0) > 0) ? (
                       <p className="mt-3 text-[11px] font-medium text-amber-700">
-                        {(item.activeOwnershipCount ?? 0) + (item.pendingOwnershipCount ?? 0)} open positions
+                        {(item.activeOwnershipCount ?? 0) + (item.pendingOwnershipCount ?? 0)} open
+                        positions
                         {(item.unpaidCapitalCount ?? 0) > 0
                           ? ` · ${item.unpaidCapitalCount} capital returns to approve`
                           : ''}

@@ -47,6 +47,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
   const [walletAction, setWalletAction] = useState<'CREDIT_WALLET' | 'DO_NOT_CREDIT' | null>(null);
   const [reversing, setReversing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [closingInternal, setClosingInternal] = useState(false);
 
   useEffect(() => {
     void acquisitionService
@@ -139,6 +140,28 @@ export default function AcquisitionsPage(): React.JSX.Element {
       notify.error(error instanceof Error ? error.message : 'Could not reverse ownership');
     } finally {
       setReversing(false);
+    }
+  };
+
+  const closeInternalOwnerships = async (): Promise<void> => {
+    if (opportunityId === 'all') return;
+    if (
+      !window.confirm(
+        'Reverse matured Internal ownerships for this opportunity only when their original purchase and added units had no wallet debit? No wallet credit will be made. Wallet-debited ownerships will be skipped.',
+      )
+    )
+      return;
+    setClosingInternal(true);
+    try {
+      const result = await acquisitionService.closeInternalAfterSettlement(opportunityId);
+      setItems(await acquisitionService.list(range));
+      notify.success(
+        `${result.reversed} internal ownership${result.reversed === 1 ? '' : 's'} reversed without wallet credit. ${result.skippedWalletDebits} with wallet debits and ${result.skippedOther} other records skipped.`,
+      );
+    } catch (error: unknown) {
+      notify.error(error instanceof Error ? error.message : 'Could not close internal ownerships');
+    } finally {
+      setClosingInternal(false);
     }
   };
 
@@ -276,6 +299,23 @@ export default function AcquisitionsPage(): React.JSX.Element {
             </select>
           </div>
         </section>
+
+        {isSuperAdmin && opportunityId !== 'all' ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/20">
+            <p className="text-xs text-amber-900 dark:text-amber-200">
+              After a capital payout is approved, close matured Internal ownerships that never
+              debited a wallet.
+            </p>
+            <button
+              type="button"
+              disabled={closingInternal}
+              onClick={() => void closeInternalOwnerships()}
+              className="rounded-lg border border-amber-400 bg-background px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:text-amber-200"
+            >
+              {closingInternal ? 'Closing…' : 'Close eligible internal ownerships'}
+            </button>
+          </div>
+        ) : null}
 
         <section className="grid gap-3 sm:grid-cols-3">
           <Metric label="Ownerships" value={String(currentOwnershipCount)} />
@@ -502,7 +542,8 @@ export default function AcquisitionsPage(): React.JSX.Element {
                       <span>
                         <strong className="block text-sm">Reverse without wallet credit</strong>
                         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                          Restore the units, but do not credit money to the member’s account.
+                          Restore the units with no wallet credit. Available only when neither the
+                          purchase nor added units debited the member’s wallet.
                         </span>
                       </span>
                     </span>
