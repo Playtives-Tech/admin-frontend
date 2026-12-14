@@ -14,6 +14,7 @@ import {
   Layers3,
   BellRing,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -42,6 +43,12 @@ export const navItems: NavItem[] = [
   },
   { href: '/members', label: 'Members', icon: UsersRound },
   { href: '/administrators', label: 'Administrators', icon: ShieldCheck, superAdminOnly: true },
+  {
+    href: '/wealth-plan-settings',
+    label: 'Wealth Plan Settings',
+    icon: SlidersHorizontal,
+    superAdminOnly: true,
+  },
   { href: '/participation-requests', label: 'Participation Requests', icon: UserCheck },
   { href: '/member-codes', label: 'Member Codes', icon: TicketCheck },
   // KYC review navigation is temporarily paused.
@@ -81,6 +88,7 @@ export const navGroups: ReadonlyArray<{ label: string; items: NavItem[] }> = [
         '/revenue',
         '/members',
         '/administrators',
+        '/wealth-plan-settings',
         '/participation-requests',
         '/member-codes',
       ].includes(item.href),
