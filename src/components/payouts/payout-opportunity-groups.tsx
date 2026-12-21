@@ -24,6 +24,7 @@ export function PayoutOpportunityGroups({
   itemLabel,
   participantLabel,
   amountLabel,
+  pendingLabel = 'Needs review',
   rows,
   page,
   totalPages,
@@ -36,6 +37,7 @@ export function PayoutOpportunityGroups({
   itemLabel: string;
   participantLabel: string;
   amountLabel: string;
+  pendingLabel?: string;
   rows: PayoutGroupRow[];
   page: number;
   totalPages: number;
@@ -51,7 +53,9 @@ export function PayoutOpportunityGroups({
           <Layers3 aria-hidden="true" className="size-4 text-brand" />
           <h3 className="text-sm font-semibold">{title} by opportunity</h3>
         </div>
-        <span className="text-xs text-muted-foreground">{totalItems} opportunities</span>
+        <span className="text-xs text-muted-foreground">
+          {loading ? 'Loading…' : `${totalItems} opportunities`}
+        </span>
       </div>
       {loading ? (
         <p className="p-10 text-center text-xs text-muted-foreground">Loading opportunities…</p>
@@ -68,7 +72,7 @@ export function PayoutOpportunityGroups({
                   'Opportunity',
                   itemLabel,
                   participantLabel,
-                  'Needs review',
+                  pendingLabel,
                   'Approved',
                   amountLabel,
                   '',
@@ -89,7 +93,15 @@ export function PayoutOpportunityGroups({
                   <td className="max-w-64 px-4 py-3 font-semibold">{row.title}</td>
                   <td className="px-4 py-3 tabular-nums">{row.itemCount}</td>
                   <td className="px-4 py-3 tabular-nums">{row.participantCount}</td>
-                  <td className="px-4 py-3 tabular-nums">{row.pendingCount}</td>
+                  <td className="px-4 py-3 tabular-nums">
+                    {row.pendingCount > 0 ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-1 font-semibold text-amber-800">
+                        {row.pendingCount} {pendingLabel.toLowerCase()}
+                      </span>
+                    ) : (
+                      '0'
+                    )}
+                  </td>
                   <td className="px-4 py-3 tabular-nums">{row.approvedCount}</td>
                   <td className="whitespace-nowrap px-4 py-3 font-medium tabular-nums">
                     {money(row.amountMinorUnits)}
@@ -110,7 +122,7 @@ export function PayoutOpportunityGroups({
         </div>
       )}
       <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
-        <span>{totalItems} opportunities</span>
+        <span>{loading ? 'Loading…' : `${totalItems} opportunities`}</span>
         {totalPages > 1 ? (
           <div className="flex items-center gap-2">
             <button

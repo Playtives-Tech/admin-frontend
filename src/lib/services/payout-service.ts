@@ -128,6 +128,37 @@ export type DuePayoutProcessingResult = Readonly<{
   failedOwnerships: number;
 }>;
 
+export type CapitalReturnPreview = Readonly<{
+  opportunity: Readonly<{ id: string; title: string }>;
+  items: ReadonlyArray<
+    Readonly<{
+      payoutId: string;
+      revision: number;
+      status: MaturityPayoutStatus;
+      user: Readonly<{ name: string; email: string }> | null;
+      units: number;
+      principalMinorUnits: number;
+      calculatedMinorUnits: number;
+      amountMinorUnits: number;
+      eligible: boolean;
+      reason: string | null;
+    }>
+  >;
+}>;
+export type CapitalReturnBulkResult = Readonly<{
+  approvedCount: number;
+  failedCount: number;
+  approvedMinorUnits: number;
+  results: ReadonlyArray<
+    Readonly<{
+      payoutId: string;
+      status: 'APPROVED' | 'FAILED';
+      amountMinorUnits: number;
+      message?: string;
+    }>
+  >;
+}>;
+
 const keys = new Map<string, string>();
 export const payoutService = {
   upcoming: (page = 1, opportunityId?: string) =>
@@ -166,6 +197,22 @@ export const payoutService = {
       { cache: 'no-store' },
     ),
   get: (id: string) => api<PayoutDetail>(`/v1/admin/payouts/${id}`, { cache: 'no-store' }),
+  previewCapitalReturns: (opportunityId: string) =>
+    api<CapitalReturnPreview>(`/v1/admin/payouts/opportunities/${opportunityId}/capital-returns`, {
+      cache: 'no-store',
+    }),
+  approveCapitalReturns: (
+    opportunityId: string,
+    selections: ReadonlyArray<{ payoutId: string; revision: number }>,
+  ) =>
+    api<CapitalReturnBulkResult>(
+      `/v1/admin/payouts/opportunities/${opportunityId}/capital-returns/approve`,
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ selections }),
+      },
+    ),
   setActualAmount: (payout: MaturityPayout, amountNaira: number) => {
     const fingerprint = `${payout._id}:${payout.revision}:amount:${amountNaira}`;
     const key = keys.get(fingerprint) ?? crypto.randomUUID();
@@ -176,14 +223,24 @@ export const payoutService = {
       body: JSON.stringify({ actualPayoutMinorUnits: Math.round(amountNaira * 100) }),
     });
   },
-  review: (payout: MaturityPayout, status: 'APPROVED' | 'REJECTED', note = '') => {
-    const fingerprint = `${payout._id}:${payout.revision}:${status}:${note}`;
+  review: (
+    payout: MaturityPayout,
+    status: 'APPROVED' | 'REJECTED',
+    note = '',
+    amountNaira?: number,
+  ) => {
+    const actualPayoutMinorUnits = amountNaira == null ? undefined : Math.round(amountNaira * 100);
+    const fingerprint = `${payout._id}:${payout.revision}:${status}:${note}:${actualPayoutMinorUnits}`;
     const key = keys.get(fingerprint) ?? crypto.randomUUID();
     keys.set(fingerprint, key);
     return api<MaturityPayout>(`/v1/admin/payouts/${payout._id}`, {
       method: 'PATCH',
       headers: { 'Idempotency-Key': key, 'If-Match': String(payout.revision) },
-      body: JSON.stringify({ status, note }),
+      body: JSON.stringify({
+        status,
+        note,
+        ...(actualPayoutMinorUnits == null ? {} : { actualPayoutMinorUnits }),
+      }),
     });
   },
 };

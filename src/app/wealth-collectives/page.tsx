@@ -23,6 +23,7 @@ import {
   List,
   Trash2,
   X,
+  ArrowRight,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import {
@@ -36,6 +37,7 @@ import {
   type ReactNode,
 } from 'react';
 import { DashboardShell } from '@/components/dashboard/shell';
+import { CollectiveMetricModal } from './collective-metric-modal';
 import { useAuth } from '@/components/providers/auth-provider';
 import { CollectiveAboutEditor } from '@/components/collectives/collective-about-editor';
 import { CollectiveAgreementEditor } from '@/components/collectives/collective-agreement-editor';
@@ -269,7 +271,7 @@ function ProgrammeSetup({
       .finally(() => setBusy(false));
   };
   return (
-    <section className="bg-card max-w-2xl rounded-2xl border p-6 shadow-sm">
+    <section className="max-w-2xl rounded-2xl border bg-card p-6 shadow-sm">
       <div className="flex items-start gap-4">
         <span className="grid size-11 place-items-center rounded-xl bg-brand/10 text-brand">
           <Layers3 className="size-5" />
@@ -367,6 +369,13 @@ function ProgrammeOverview({
     'overview' | 'months' | 'members' | 'exits' | 'content' | 'updates' | 'agreement'
   >('overview');
   const [startDateOpen, setStartDateOpen] = useState(false);
+  const [selectedMetric, setSelectedMetric] = useState<{
+    key: string;
+    label: string;
+    value: number;
+  } | null>(null);
+  const showBreakdown = (key: string, label: string, value: number) =>
+    setSelectedMetric({ key, label, value });
   const [startDate, setStartDate] = useState(() => lagosDateTimeInput(programme.startsAt));
   const [savingStartDate, setSavingStartDate] = useState(false);
   const saveStartDate = (event: FormEvent<HTMLFormElement>): void => {
@@ -387,7 +396,14 @@ function ProgrammeOverview({
   };
   return (
     <>
-      <section className="bg-card rounded-2xl border p-6 shadow-sm">
+      {selectedMetric && (
+        <CollectiveMetricModal
+          metric={selectedMetric}
+          period={period}
+          onClose={() => setSelectedMetric(null)}
+        />
+      )}
+      <section className="rounded-2xl border bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">
@@ -509,7 +525,7 @@ function ProgrammeOverview({
       {section === 'content' && <CollectiveAboutEditor programme={programme} refresh={refresh} />}
       {section === 'overview' && (
         <div className="space-y-4">
-          <section className="bg-card rounded-2xl border p-4 sm:p-5">
+          <section className="rounded-2xl border bg-card p-4 sm:p-5">
             <h2 className="flex items-center gap-2 text-base font-semibold">
               <Landmark className="size-5 text-brand" /> Current position
               <HelpText label="Current position">
@@ -530,21 +546,51 @@ function ProgrammeOverview({
                 <p className="mt-2 text-xs text-muted-foreground">
                   {overview.currentDeployedMemberCount} participating members
                 </p>
+                <BreakdownButton
+                  onClick={() =>
+                    showBreakdown(
+                      'deployedBalance',
+                      'Deployed balance',
+                      overview.currentDeployedCapitalMinorUnits,
+                    )
+                  }
+                />
               </div>
               <Metric
                 icon={Clock3}
                 label="Awaiting deployment"
                 value={money(overview.reservedContributionMinorUnits)}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'awaitingDeployment',
+                    'Awaiting deployment',
+                    overview.reservedContributionMinorUnits,
+                  )
+                }
               />
               <Metric
                 icon={Layers3}
                 label="Future rollover"
                 value={money(overview.futureRolloverMinorUnits)}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'futureRollover',
+                    'Future rollover',
+                    overview.futureRolloverMinorUnits,
+                  )
+                }
               />
               <Metric
                 icon={CheckCircle2}
                 label="Maturity & Early Exit paid"
                 value={money(overview.settledAmountMinorUnits)}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'paidAllTime',
+                    'Maturity & Early Exit paid',
+                    overview.settledAmountMinorUnits,
+                  )
+                }
               />
             </div>
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t pt-4 text-sm">
@@ -564,7 +610,7 @@ function ProgrammeOverview({
               </span>
             </div>
           </section>
-          <section className="bg-card rounded-2xl border p-4 sm:p-5">
+          <section className="rounded-2xl border bg-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 text-base font-semibold">
@@ -605,6 +651,13 @@ function ProgrammeOverview({
                 icon={Coins}
                 label="Funds added"
                 value={overview.periodStats.fundsAddedMinorUnits}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'fundsAdded',
+                    'Funds added',
+                    overview.periodStats.fundsAddedMinorUnits,
+                  )
+                }
                 previous={overview.periodStats.previousFundsAddedMinorUnits}
                 comparison={overview.periodStats.comparisonLabel}
               />
@@ -612,6 +665,9 @@ function ProgrammeOverview({
                 icon={TrendingUp}
                 label="Deployed"
                 value={overview.periodStats.deployedMinorUnits}
+                onBreakdown={() =>
+                  showBreakdown('deployed', 'Deployed', overview.periodStats.deployedMinorUnits)
+                }
                 previous={overview.periodStats.previousDeployedMinorUnits}
                 comparison={overview.periodStats.comparisonLabel}
               />
@@ -619,17 +675,38 @@ function ProgrammeOverview({
                 icon={Clock3}
                 label="Still reserved"
                 value={overview.periodStats.currentlyReservedMinorUnits}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'stillReserved',
+                    'Still reserved',
+                    overview.periodStats.currentlyReservedMinorUnits,
+                  )
+                }
                 detail="Added in this period; not yet deployed"
               />
               <MovementStat
                 icon={Landmark}
                 label="Returned undeployed"
                 value={overview.periodStats.returnedUndeployedMinorUnits}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'returnedUndeployed',
+                    'Returned undeployed',
+                    overview.periodStats.returnedUndeployedMinorUnits,
+                  )
+                }
               />
               <MovementStat
                 icon={CheckCircle2}
                 label="Paid to members"
                 value={overview.periodStats.paidOutMinorUnits}
+                onBreakdown={() =>
+                  showBreakdown(
+                    'paidOut',
+                    'Paid to members',
+                    overview.periodStats.paidOutMinorUnits,
+                  )
+                }
                 previous={overview.periodStats.previousPaidOutMinorUnits}
                 comparison={overview.periodStats.comparisonLabel}
               />
@@ -642,7 +719,7 @@ function ProgrammeOverview({
         </div>
       )}
       {section === 'months' && (
-        <section className="bg-card rounded-2xl border p-6 shadow-sm">
+        <section className="rounded-2xl border bg-card p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-xl font-semibold">
               <CalendarDays className="size-5 text-brand" /> Months & payouts{' '}
@@ -773,7 +850,7 @@ function EarlyExitsPanel(): React.JSX.Element {
       .finally(() => setSettlingId(null));
   };
   return (
-    <section className="bg-card rounded-2xl border p-5 sm:p-6">
+    <section className="rounded-2xl border bg-card p-5 sm:p-6">
       <h2 className="text-xl font-semibold">
         Early Exit requests{' '}
         <HelpText label="Early Exit requests">
@@ -918,7 +995,7 @@ function MembersPanel({
       .finally(() => setBusy(false));
   }, [cycleId, page]);
   return (
-    <section className="bg-card rounded-2xl border p-5 shadow-sm sm:p-6">
+    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">
@@ -1137,7 +1214,7 @@ function MembersPanel({
                   />
                 )}
               </div>
-              <div className="bg-card mt-4 rounded-lg border p-4 text-sm">
+              <div className="mt-4 rounded-lg border bg-card p-4 text-sm">
                 <p className="font-semibold">
                   Illustrative profit for this month:{' '}
                   {selectedMember.projectedProfitMinorUnits == null
@@ -1166,7 +1243,7 @@ function MembersPanel({
               <h4 className="mt-5 font-semibold">Deployed contribution history</h4>
               <div className="mt-2 space-y-2">
                 {(selectedMember.contributionDetails ?? []).map((item) => (
-                  <div className="bg-card rounded-lg border p-3 text-sm" key={item.reference}>
+                  <div className="rounded-lg border bg-card p-3 text-sm" key={item.reference}>
                     <p className="font-medium">
                       {money(item.amountMinorUnits)} · {item.rollover ? 'Rolled in' : 'New capital'}
                     </p>
@@ -1287,7 +1364,7 @@ function ProgrammeUpdates({
     }
   };
   return (
-    <section className="bg-card rounded-2xl border p-6 shadow-sm">
+    <section className="rounded-2xl border bg-card p-6 shadow-sm">
       <h2 className="text-xl font-semibold">
         Collective updates{' '}
         <HelpText label="Collective updates">
@@ -1457,6 +1534,18 @@ function ProgrammeUpdates({
   );
 }
 
+function BreakdownButton({ onClick }: { onClick: () => void }): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-[11px] font-semibold text-brand transition hover:bg-brand/10"
+    >
+      View breakdown <ArrowRight className="size-3.5" />
+    </button>
+  );
+}
+
 function MovementStat({
   icon: Icon,
   label,
@@ -1464,6 +1553,7 @@ function MovementStat({
   previous,
   comparison,
   detail,
+  onBreakdown,
 }: Readonly<{
   icon?: ComponentType<{ className?: string }>;
   label: string;
@@ -1471,6 +1561,7 @@ function MovementStat({
   previous?: number;
   comparison?: string | null;
   detail?: string;
+  onBreakdown?: () => void;
 }>): React.JSX.Element {
   const priorValue = previous ?? 0;
   const difference = previous === undefined ? null : value - priorValue;
@@ -1493,6 +1584,7 @@ function MovementStat({
       <p className="mt-2 break-words text-[clamp(0.875rem,1.2vw,1.125rem)] font-semibold tabular-nums">
         {money(value)}
       </p>
+      {onBreakdown && <BreakdownButton onClick={onBreakdown} />}
       {change && <p className="mt-2 text-xs leading-5 text-muted-foreground">{change}</p>}
     </article>
   );
@@ -1502,13 +1594,15 @@ function Metric({
   icon: Icon,
   label,
   value,
+  onBreakdown,
 }: Readonly<{
   icon: ComponentType<{ className?: string }>;
   label: string;
   value: string;
+  onBreakdown?: () => void;
 }>): React.JSX.Element {
   return (
-    <article className="bg-card min-w-0 rounded-xl border p-3.5">
+    <article className="min-w-0 rounded-xl border bg-card p-3.5">
       <Icon className="size-4 text-brand" />
       <p className="mt-3 text-xs text-muted-foreground">
         {label} {metricHelp[label] && <HelpText label={label}>{metricHelp[label]}</HelpText>}
@@ -1516,6 +1610,7 @@ function Metric({
       <p className="mt-1 break-words text-[clamp(0.875rem,1.2vw,1.125rem)] font-semibold tabular-nums">
         {value}
       </p>
+      {onBreakdown && <BreakdownButton onClick={onBreakdown} />}
     </article>
   );
 }
@@ -2022,7 +2117,7 @@ function CycleRow({
         </div>
       )}
       <details
-        className="bg-card group rounded-2xl border"
+        className="group rounded-2xl border bg-card"
         open={expanded}
         onToggle={(event) => {
           if (event.target === event.currentTarget) setExpanded(event.currentTarget.open);
@@ -2430,7 +2525,7 @@ function TradeSettlements({
   };
   const clearPreview = (): void => setPreview(null);
   return (
-    <section className="bg-card mt-5 rounded-xl border p-4">
+    <section className="mt-5 rounded-xl border bg-card p-4">
       <h4 className="font-semibold">
         Trade settlements{' '}
         <HelpText label="Trade settlements">

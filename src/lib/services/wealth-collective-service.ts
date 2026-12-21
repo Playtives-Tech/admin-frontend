@@ -102,6 +102,23 @@ export type WealthCollectiveProgramme = Readonly<{
 
 export type WealthCollectivePeriod = 'today' | '7d' | '30d' | 'this-month' | 'last-month' | 'all';
 
+export type WealthCollectiveBreakdown = Readonly<{
+  totalMinorUnits: number;
+  totalItems: number;
+  sources: ReadonlyArray<{ _id: string; amountMinorUnits: number; count: number }>;
+  items: ReadonlyArray<{
+    _id: string;
+    source: string;
+    amountMinorUnits: number;
+    occurredAt: string | null;
+    reference: string;
+    memberName: string;
+    memberEmail: string;
+  }>;
+  page: number;
+  totalPages: number;
+}>;
+
 export type WealthCollectiveOverview = Readonly<{
   programme: WealthCollectiveProgramme | null;
   cycles: WealthCollectiveCycle[];
@@ -219,6 +236,16 @@ export type WealthCollectiveExitPage = Readonly<{
 }>;
 
 export const wealthCollectiveService = {
+  exportOverviewBreakdown: (metric: string, period: WealthCollectivePeriod) =>
+    downloadApiFile(
+      `/v1/admin/collectives/overview/breakdown/export.csv?metric=${encodeURIComponent(metric)}&period=${period}`,
+      `wealth-collective-${metric}.csv`,
+    ),
+  overviewBreakdown: (metric: string, period: WealthCollectivePeriod, page = 1) =>
+    api<WealthCollectiveBreakdown>(
+      `/v1/admin/collectives/overview/breakdown?metric=${encodeURIComponent(metric)}&period=${period}&page=${page}`,
+      { cache: 'no-store' },
+    ),
   overview: (period: WealthCollectivePeriod = '30d') =>
     api<WealthCollectiveOverview>(`/v1/admin/collectives/overview?period=${period}`, {
       cache: 'no-store',

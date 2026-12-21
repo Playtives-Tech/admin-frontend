@@ -69,6 +69,7 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
   const [totalGroups, setTotalGroups] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadedPage, setLoadedPage] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<UpcomingOpportunity | null>(null);
   const [detailPage, setDetailPage] = useState(1);
@@ -76,8 +77,12 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
   const [detailTotal, setDetailTotal] = useState(0);
   const [detailPages, setDetailPages] = useState(1);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [loadedDetailKey, setLoadedDetailKey] = useState<string | null>(null);
   const [detailError, setDetailError] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const groupReady = !loading && loadedPage === page;
+  const detailKey = selected ? `${selected.opportunityId}:${detailPage}` : null;
+  const detailReady = !loadingDetail && loadedDetailKey === detailKey;
 
   useEffect(() => {
     let active = true;
@@ -91,10 +96,13 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
         setTotalGroups(response.pagination.totalItems);
         setTotalPages(response.pagination.totalPages);
         setPage(response.pagination.page);
+        setLoadedPage(response.pagination.page);
       })
       .catch((cause: unknown) => {
-        if (active)
+        if (active) {
+          setLoadedPage(page);
           setError(cause instanceof Error ? cause.message : 'Could not load upcoming payouts');
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -117,10 +125,13 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
         setDetailTotal(response.pagination.totalItems);
         setDetailPages(response.pagination.totalPages);
         setDetailPage(response.pagination.page);
+        setLoadedDetailKey(`${selected.opportunityId}:${response.pagination.page}`);
       })
       .catch((cause: unknown) => {
-        if (active)
+        if (active) {
+          setLoadedDetailKey(`${selected.opportunityId}:${detailPage}`);
           setDetailError(cause instanceof Error ? cause.message : 'Could not load members');
+        }
       })
       .finally(() => {
         if (active) setLoadingDetail(false);
@@ -134,6 +145,7 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
     setSelected(group);
     setDetailPage(1);
     setOwnerships([]);
+    setLoadedDetailKey(null);
     setDetailTotal(group.ownershipCount);
     setDetailPages(1);
     dialogRef.current?.showModal();
@@ -153,10 +165,10 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
             </p>
           </div>
           <span className="rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-brand">
-            {totalGroups} opportunities
+            {groupReady ? `${totalGroups} opportunities` : 'Loading…'}
           </span>
         </div>
-        {loading ? (
+        {!groupReady ? (
           <p className="p-10 text-center text-xs text-muted-foreground">Loading opportunities…</p>
         ) : error ? (
           <p role="alert" className="text-destructive p-6 text-xs">
@@ -288,7 +300,7 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
               ))}
             </div>
             <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground sm:px-5">
-              <span>{totalGroups} opportunities</span>
+              <span>{groupReady ? `${totalGroups} opportunities` : 'Loading…'}</span>
               <Pages page={page} totalPages={totalPages} onChange={setPage} />
             </div>
           </>
@@ -309,7 +321,8 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
               {selected?.title}
             </h2>
             <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              <UsersRound className="size-3.5" /> {detailTotal} scheduled positions
+              <UsersRound className="size-3.5" /> {detailReady ? detailTotal : '…'} scheduled
+              positions
             </p>
           </div>
           <button
@@ -322,7 +335,7 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
           </button>
         </div>
         <div className="max-h-[65dvh] overflow-auto">
-          {loadingDetail ? (
+          {!detailReady ? (
             <p className="p-10 text-center text-xs text-muted-foreground">Loading members…</p>
           ) : detailError ? (
             <p role="alert" className="text-destructive p-6 text-xs">
@@ -379,8 +392,10 @@ export function UpcomingOpportunityPanel(): React.JSX.Element {
           )}
         </div>
         <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground sm:px-5">
-          <span>{detailTotal} positions</span>
-          <Pages page={detailPage} totalPages={detailPages} onChange={setDetailPage} />
+          <span>{detailReady ? detailTotal : 'Loading…'} positions</span>
+          {detailReady && (
+            <Pages page={detailPage} totalPages={detailPages} onChange={setDetailPage} />
+          )}
         </div>
       </dialog>
     </>

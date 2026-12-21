@@ -110,9 +110,10 @@ function memberListQuery(input: {
   if (input.memberStatus && input.memberStatus !== 'all')
     query.set('memberStatus', input.memberStatus);
   if (input.range === 'all') query.set('range', 'all');
-  else new URLSearchParams(dateRangeSearchParams(input.range)).forEach((value, key) =>
-    query.set(key, value),
-  );
+  else
+    new URLSearchParams(dateRangeSearchParams(input.range)).forEach((value, key) =>
+      query.set(key, value),
+    );
   return query;
 }
 
@@ -192,7 +193,13 @@ export function getMemberWallet(userId: string): Promise<AdminWalletSummary> {
 
 export function creditMemberBalance(
   userId: string,
-  input: { amountMinorUnits: number; reference: string; reason: string; receipt: File; isFake?: boolean },
+  input: {
+    amountMinorUnits: number;
+    reference: string;
+    reason: string;
+    receipt: File;
+    isFake?: boolean;
+  },
 ): Promise<AdminWalletSummary> {
   const body = new FormData();
   body.set('amountMinorUnits', String(input.amountMinorUnits));
@@ -423,6 +430,54 @@ export function getAdminOverview(range: AdminDateRange): Promise<AdminOverview> 
   return api<AdminOverview>(`/v1/admin/overview?${dateRangeSearchParams(range)}`, {
     cache: 'no-store',
   });
+}
+
+export type OverviewBreakdown = Readonly<{
+  totalMinorUnits: number;
+  totalItems: number;
+  sources: ReadonlyArray<{ _id: string; amountMinorUnits: number; count: number }>;
+  items: ReadonlyArray<{
+    _id: string;
+    source: string;
+    amountMinorUnits: number;
+    occurredAt: string;
+    reference: string;
+    memberName: string;
+    memberEmail: string;
+    opportunityTitle: string | null;
+  }>;
+  pagination: { page: number; limit: number; totalPages: number };
+}>;
+
+export function getOverviewBreakdown(metric: string, range: AdminDateRange, page = 1) {
+  const query = new URLSearchParams(dateRangeSearchParams(range));
+  query.set('metric', metric);
+  query.set('page', String(page));
+  return api<OverviewBreakdown>(`/v1/admin/overview/metric-breakdown?${query}`, {
+    cache: 'no-store',
+  });
+}
+
+export function exportOverviewBreakdown(metric: string, range: AdminDateRange) {
+  if (metric === 'uninvested') {
+    return exportUninvestedBalances();
+  }
+  const query = new URLSearchParams(dateRangeSearchParams(range));
+  query.set('metric', metric);
+  return downloadApiFile(
+    `/v1/admin/overview/metric-breakdown/export.csv?${query}`,
+    `overview-${metric}.csv`,
+  );
+}
+
+export function exportUninvestedBalances(search = '') {
+  const query = new URLSearchParams();
+  if (search.trim()) query.set('search', search.trim());
+  const suffix = query.size ? `?${query}` : '';
+  return downloadApiFile(
+    `/v1/admin/overview/uninvested-balances/export.csv${suffix}`,
+    'uninvested-balances.csv',
+  );
 }
 
 export type UninvestedMemberBalance = Readonly<{
