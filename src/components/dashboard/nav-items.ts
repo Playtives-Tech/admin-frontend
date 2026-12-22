@@ -15,6 +15,7 @@ import {
   BellRing,
   ShieldCheck,
   SlidersHorizontal,
+  FileBarChart2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -39,6 +40,12 @@ export const navItems: NavItem[] = [
     label: 'Revenue & Profitability',
     mobileLabel: 'Revenue',
     icon: ChartNoAxesCombined,
+    superAdminOnly: true,
+  },
+  {
+    href: '/annual-reports',
+    label: 'Annual Reports',
+    icon: FileBarChart2,
     superAdminOnly: true,
   },
   { href: '/members', label: 'Members', icon: UsersRound },
@@ -86,6 +93,7 @@ export const navGroups: ReadonlyArray<{ label: string; items: NavItem[] }> = [
         '/overview',
         '/product-analytics',
         '/revenue',
+        '/annual-reports',
         '/members',
         '/administrators',
         '/wealth-plan-settings',
