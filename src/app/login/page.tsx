@@ -34,6 +34,13 @@ export default function LoginPage(): React.JSX.Element {
   >(null);
 
   function completeLogin(response: AdminLoginResponse): void {
+    if (
+      !response ||
+      typeof response.accessToken !== 'string' ||
+      !response.user ||
+      !Array.isArray(response.user.roles)
+    )
+      throw new Error('Sign-in response is incomplete. Please refresh and try again.');
     if (!response.user.roles.some((role) => role === 'ADMIN' || role === 'SUPER_ADMIN'))
       throw new Error('Admin access is required');
     login(response.accessToken);
