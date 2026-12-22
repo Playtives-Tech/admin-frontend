@@ -33,23 +33,86 @@ export type TermType = 'FIXED_TERM' | 'LIFE_OF_ASSET';
 export type DurationUnit = 'DAYS' | 'MONTHS' | 'YEARS';
 export type AgreementStatus = 'DRAFT' | 'ACTIVE' | 'RETIRED';
 export type InterestCurrency = 'NGN' | 'GBP' | 'USD';
-export type PfreFee = { code: string; category: 'UPFRONT' | 'RECURRING'; calculation: 'FIXED_PER_UNIT' | 'PERCENT_OF_CAPITAL' | 'PERCENT_OF_RECEIPT'; value: number; payer: 'MEMBER' | 'PARTNER'; beneficiary: 'PLAYTIVES' | 'PARTNER' | 'THIRD_PARTY'; collection: 'ADDED' | 'INCLUDED' | 'DEDUCTED' | 'SEPARATE_INVOICE'; priority: number; refundable: boolean; enabled: boolean; disclosure: string };
+export type PfreFee = {
+  code: string;
+  category: 'UPFRONT' | 'RECURRING';
+  calculation: 'FIXED_PER_UNIT' | 'PERCENT_OF_CAPITAL' | 'PERCENT_OF_RECEIPT';
+  value: number;
+  payer: 'MEMBER' | 'PARTNER';
+  beneficiary: 'PLAYTIVES' | 'PARTNER' | 'THIRD_PARTY';
+  collection: 'ADDED' | 'INCLUDED' | 'DEDUCTED' | 'SEPARATE_INVOICE';
+  priority: number;
+  refundable: boolean;
+  enabled: boolean;
+  disclosure: string;
+};
 export type PfreTerms = {
-  currency: 'NGN' | 'GBP' | 'USD'; assetBudgetNaira: number; acquisitionCostsNaira: number;
-  initialReserveNaira: number; otherApprovedFundingNaira: number; memberUnits: number;
-  capitalPerUnitNaira: number; minimumUnits: number; maximumUnitsPerMember: number | null;
+  currency: 'NGN' | 'GBP' | 'USD';
+  assetBudgetNaira: number;
+  acquisitionCostsNaira: number;
+  initialReserveNaira: number;
+  otherApprovedFundingNaira: number;
+  memberUnits: number;
+  capitalPerUnitNaira: number;
+  minimumUnits: number;
+  maximumUnitsPerMember: number | null;
   fundingPolicy: 'FULL' | 'APPROVED_PARTIAL';
   partialFundingApprovalReference: string | null;
-  incomeModel: 'FIXED' | 'VARIABLE' | 'HYBRID' | 'LEASE' | 'DIVIDEND' | 'APPRECIATION' | 'COMPOUNDING';
+  incomeModel:
+    'FIXED' | 'VARIABLE' | 'HYBRID' | 'LEASE' | 'DIVIDEND' | 'APPRECIATION' | 'COMPOUNDING';
   incomeAllocation: 'PRO_RATA' | 'MEMBER_AMOUNT';
-  projectedGrossIncomeNaira: number; projectedMemberIncomeNaira: number | null; periodMonths: number;
+  projectedGrossIncomeNaira: number;
+  projectedMemberIncomeNaira: number | null;
+  periodMonths: number;
   fees: PfreFee[];
-  holders: Array<{ name: string; kind: 'MEMBER' | 'PLAYTIVES_SWEAT' | 'PLAYTIVES_CASH' | 'PARTNER' | 'OTHER'; units: number }>;
-  projectedExpensesNaira: number; projectedPeriodicReserveNaira: number;
-  principalPolicy: 'AT_MATURITY' | 'PERIODIC' | 'ON_EXIT'; rolloverPolicy: 'NONE' | 'MEMBER_ELECTION' | 'COMPOUND';
+  holders: Array<{
+    name: string;
+    kind: 'MEMBER' | 'PLAYTIVES_SWEAT' | 'PLAYTIVES_CASH' | 'PARTNER' | 'OTHER';
+    units: number;
+  }>;
+  projectedExpensesNaira: number;
+  projectedPeriodicReserveNaira: number;
+  principalPolicy: 'AT_MATURITY' | 'PERIODIC' | 'ON_EXIT';
+  rolloverPolicy: 'NONE' | 'MEMBER_ELECTION' | 'COMPOUND';
 };
-export type PfreVersion = { _id: string; version: number; revision: number; status: 'DRAFT' | 'REVIEW' | 'APPROVED' | 'PUBLISHED' | 'SUPERSEDED' | 'ARCHIVED'; terms: PfreTerms; agreementVersion: string; submittedBy: string | null; approvedBy: string | null };
-export type PfrePreview = { currency: string; capitalTargetNaira: number; fundingNeedNaira: number; fundingAvailableNaira: number; shortfallNaira: number; totalEconomicUnits: number; ownershipPerMemberUnitPercent: number; companyOwnershipPercent: number; capitalPerUnitNaira: number; payablePerUnitNaira: number; totalMemberPayableNaira: number; upfrontFeesPerUnit: Array<{ code: string; amountNaira: number }>; projectedGrossIncomeNaira: number; projectedRecurringFees: Array<{ code: string; amountNaira: number }>; projectedExpensesNaira: number; projectedReserveNaira: number; projectedDistributableNaira: number; projectedMemberIncomeNaira: number; projectedCompanyEquityIncomeNaira: number; projectedCompanySpreadNaira: number; projectedCompanyRecurringIncomeNaira: number; projectedCompanyUpfrontFeesNaira: number; projectedReturnOnCapitalPercent: number; projectedReturnOnTotalPaidPercent: number; simpleAnnualReturnOnTotalPaidPercent: number; projectionOnly: true };
+export type PfreVersion = {
+  _id: string;
+  version: number;
+  revision: number;
+  status: 'DRAFT' | 'REVIEW' | 'APPROVED' | 'PUBLISHED' | 'SUPERSEDED' | 'ARCHIVED';
+  terms: PfreTerms;
+  agreementVersion: string;
+  submittedBy: string | null;
+  approvedBy: string | null;
+};
+export type PfrePreview = {
+  currency: string;
+  capitalTargetNaira: number;
+  fundingNeedNaira: number;
+  fundingAvailableNaira: number;
+  shortfallNaira: number;
+  totalEconomicUnits: number;
+  ownershipPerMemberUnitPercent: number;
+  companyOwnershipPercent: number;
+  capitalPerUnitNaira: number;
+  payablePerUnitNaira: number;
+  totalMemberPayableNaira: number;
+  upfrontFeesPerUnit: Array<{ code: string; amountNaira: number }>;
+  projectedGrossIncomeNaira: number;
+  projectedRecurringFees: Array<{ code: string; amountNaira: number }>;
+  projectedExpensesNaira: number;
+  projectedReserveNaira: number;
+  projectedDistributableNaira: number;
+  projectedMemberIncomeNaira: number;
+  projectedCompanyEquityIncomeNaira: number;
+  projectedCompanySpreadNaira: number;
+  projectedCompanyRecurringIncomeNaira: number;
+  projectedCompanyUpfrontFeesNaira: number;
+  projectedReturnOnCapitalPercent: number;
+  projectedReturnOnTotalPaidPercent: number;
+  simpleAnnualReturnOnTotalPaidPercent: number;
+  projectionOnly: true;
+};
 export type AssetLifecycleStatus =
   | 'FUNDING'
   | 'ACQUISITION_IN_PROGRESS'
@@ -286,12 +349,32 @@ function idempotencyKey(scope: string, payload: unknown): string {
 }
 
 export const opportunityService = {
-  pricingPreview: (terms: PfreTerms) => api<PfrePreview>('/v1/admin/opportunities/pricing/preview', { method: 'POST', body: JSON.stringify({ terms }) }),
+  pricingPreview: (terms: PfreTerms) =>
+    api<PfrePreview>('/v1/admin/opportunities/pricing/preview', {
+      method: 'POST',
+      body: JSON.stringify({ terms }),
+    }),
   pricingVersions: (id: string) => api<PfreVersion[]>(`/v1/admin/opportunities/${id}/pricing`),
-  pricingSaveDraft: (id: string, terms: PfreTerms, revision?: number) => api<{ version: PfreVersion; preview: PfrePreview }>(`/v1/admin/opportunities/${id}/pricing/draft`, { method: 'POST', body: JSON.stringify({ terms, revision }) }),
-  pricingSubmit: (id: string, version: number, revision: number) => api<PfreVersion>(`/v1/admin/opportunities/${id}/pricing/${version}/submit`, { method: 'PATCH', body: JSON.stringify({ revision }) }),
-  pricingApprove: (id: string, version: number, revision: number) => api<PfreVersion>(`/v1/admin/opportunities/${id}/pricing/${version}/approve`, { method: 'PATCH', body: JSON.stringify({ revision }) }),
-  pricingReturn: (id: string, version: number, revision: number) => api<PfreVersion>(`/v1/admin/opportunities/${id}/pricing/${version}/return`, { method: 'PATCH', body: JSON.stringify({ revision }) }),
+  pricingSaveDraft: (id: string, terms: PfreTerms, revision?: number) =>
+    api<{ version: PfreVersion; preview: PfrePreview }>(
+      `/v1/admin/opportunities/${id}/pricing/draft`,
+      { method: 'POST', body: JSON.stringify({ terms, revision }) },
+    ),
+  pricingSubmit: (id: string, version: number, revision: number) =>
+    api<PfreVersion>(`/v1/admin/opportunities/${id}/pricing/${version}/submit`, {
+      method: 'PATCH',
+      body: JSON.stringify({ revision }),
+    }),
+  pricingApprove: (id: string, version: number, revision: number) =>
+    api<PfreVersion>(`/v1/admin/opportunities/${id}/pricing/${version}/approve`, {
+      method: 'PATCH',
+      body: JSON.stringify({ revision }),
+    }),
+  pricingReturn: (id: string, version: number, revision: number) =>
+    api<PfreVersion>(`/v1/admin/opportunities/${id}/pricing/${version}/return`, {
+      method: 'PATCH',
+      body: JSON.stringify({ revision }),
+    }),
   list: () => api<Opportunity[]>('/v1/admin/opportunities'),
   get: (id: string) => api<Opportunity>(`/v1/admin/opportunities/${id}`),
   interests: (opportunityId?: string) =>

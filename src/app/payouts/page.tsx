@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MdAccountBalanceWallet,
   MdChevronLeft,
@@ -26,6 +26,7 @@ import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { ActionPending } from '@/components/ui/action-pending';
 import { defaultAdminDateRange, type AdminDateRange } from '@/lib/date-range';
 import { MonthlyDistributionPanel } from '@/components/payouts/monthly-distribution-panel';
+import { CapitalReturnBulkModal } from '@/components/payouts/capital-return-bulk-modal';
 import { UpcomingOpportunityPanel } from '@/components/payouts/upcoming-opportunity-panel';
 import {
   PayoutOpportunityGroups,
@@ -58,6 +59,7 @@ export default function PayoutsPage(): React.JSX.Element {
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [detail, setDetail] = useState<PayoutDetail>();
+  const [bulkOpportunityId, setBulkOpportunityId] = useState<string | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reviewAction, setReviewAction] = useState<'APPROVED' | 'REJECTED' | null>(null);
@@ -65,26 +67,56 @@ export default function PayoutsPage(): React.JSX.Element {
   const [range, setRange] = useState<AdminDateRange>(defaultAdminDateRange);
   const [processingDue, setProcessingDue] = useState(false);
   const [distributionRefreshKey, setDistributionRefreshKey] = useState(0);
+  const [loadingItems, setLoadingItems] = useState(true);
+  const [loadedItemsKey, setLoadedItemsKey] = useState<string | null>(null);
+  const [loadedGroupsKey, setLoadedGroupsKey] = useState<string | null>(null);
+  const listRequest = useRef(0);
+  const itemsKey = JSON.stringify([status, range, page, selectedOpportunity?.id]);
+  const groupsKey = JSON.stringify([status, range, groupPage, groupRefresh]);
+  const itemsReady = !loadingItems && loadedItemsKey === itemsKey;
+  const groupsReady = !loadingGroups && loadedGroupsKey === groupsKey;
   const load = useCallback(async () => {
-    const response = await payoutService.list(
-      status === 'ALL' ? undefined : status,
-      range,
-      page,
-      20,
-      selectedOpportunity?.id,
-    );
-    setItems(response.items);
-    setTotalItems(response.pagination.totalItems);
-    setTotalPages(response.pagination.totalPages);
-  }, [page, range, status, selectedOpportunity?.id]);
+    const request = ++listRequest.current;
+    setLoadingItems(true);
+    try {
+      const response = await payoutService.list(
+        status === 'ALL' ? undefined : status,
+        range,
+        page,
+        20,
+        selectedOpportunity?.id,
+      );
+      if (request !== listRequest.current) return;
+      setItems(response.items);
+      setTotalItems(response.pagination.totalItems);
+      setTotalPages(response.pagination.totalPages);
+      setLoadedItemsKey(itemsKey);
+    } catch (error) {
+      if (request !== listRequest.current) return;
+      setItems([]);
+      setTotalItems(0);
+      setTotalPages(1);
+      setLoadedItemsKey(itemsKey);
+      notify.error(error instanceof Error ? error.message : 'Could not load maturity payouts');
+    } finally {
+      if (request === listRequest.current) setLoadingItems(false);
+    }
+  }, [page, range, status, selectedOpportunity?.id, itemsKey]);
   useEffect(() => {
-    void load().catch(() => notify.error('Could not load maturity payouts'));
-  }, [load]);
+    if (tab === 'PRINCIPAL') void load();
+  }, [load, tab]);
+  useEffect(
+    () => () => {
+      listRequest.current += 1;
+    },
+    [],
+  );
   useEffect(() => {
     setPage(1);
     setGroupPage(1);
   }, [range, status]);
   useEffect(() => {
+    if (tab !== 'PRINCIPAL') return;
     let active = true;
     setLoadingGroups(true);
     void payoutService
@@ -95,9 +127,16 @@ export default function PayoutsPage(): React.JSX.Element {
         setGroupTotal(response.pagination.totalItems);
         setGroupPages(response.pagination.totalPages);
         setGroupPage(response.pagination.page);
+        setLoadedGroupsKey(groupsKey);
       })
       .catch(() => {
-        if (active) notify.error('Could not load capital return summary');
+        if (active) {
+          setGroups([]);
+          setGroupTotal(0);
+          setGroupPages(1);
+          setLoadedGroupsKey(groupsKey);
+          notify.error('Could not load capital return summary');
+        }
       })
       .finally(() => {
         if (active) setLoadingGroups(false);
@@ -105,7 +144,7 @@ export default function PayoutsPage(): React.JSX.Element {
     return () => {
       active = false;
     };
-  }, [status, range, groupPage, groupRefresh]);
+  }, [status, range, groupPage, groupRefresh, groupsKey, tab]);
   const open = async (id: string) => {
     setLoadingDetail(true);
     setNote('');
@@ -117,7 +156,7 @@ export default function PayoutsPage(): React.JSX.Element {
       setLoadingDetail(false);
     }
   };
-  const review = async (action: 'APPROVED' | 'REJECTED') => {
+  const review = async (action: 'APPROVED' | 'REJECTED', amountNaira?: number) => {
     if (!detail) return;
     if (action === 'REJECTED' && !note.trim()) {
       notify.error('Add a reason before rejecting this payout');
@@ -125,15 +164,24 @@ export default function PayoutsPage(): React.JSX.Element {
     }
     if (
       action === 'APPROVED' &&
+      (amountNaira == null ||
+        !Number.isSafeInteger(Math.round(amountNaira * 100)) ||
+        amountNaira < 0)
+    ) {
+      notify.error('Enter a valid capital return amount');
+      return;
+    }
+    if (
+      action === 'APPROVED' &&
       !window.confirm(
-        `Return ${money(detail.payout.actualPayoutMinorUnits ?? detail.payout.totalPayoutMinorUnits)} of principal to ${detail.payout.userId.name}'s wallet?`,
+        `Return ${money(Math.round((amountNaira ?? 0) * 100))} of principal to ${detail.payout.userId.name}'s wallet?`,
       )
     )
       return;
     setBusy(true);
     setReviewAction(action);
     try {
-      await payoutService.review(detail.payout, action, note);
+      await payoutService.review(detail.payout, action, note, amountNaira);
       setDetail(undefined);
       await load();
       setGroupRefresh((current) => current + 1);
@@ -188,7 +236,11 @@ export default function PayoutsPage(): React.JSX.Element {
               Monthly earnings
             </button>
             <button
-              onClick={() => setTab('PRINCIPAL')}
+              onClick={() => {
+                setLoadedItemsKey(null);
+                setLoadedGroupsKey(null);
+                setTab('PRINCIPAL');
+              }}
               className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition-colors ${tab === 'PRINCIPAL' ? 'border-brand bg-brand text-brand-foreground' : 'bg-background text-muted-foreground hover:border-brand/40 hover:text-foreground'}`}
             >
               <MdAccountBalanceWallet className="size-4" />
@@ -240,7 +292,11 @@ export default function PayoutsPage(): React.JSX.Element {
                   onClick={() => setStatus(value)}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold ${status === value ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground'}`}
                 >
-                  {value}
+                  {value === 'PENDING'
+                    ? 'Needs approval'
+                    : value === 'ALL'
+                      ? 'All'
+                      : value[0] + value.slice(1).toLowerCase()}
                 </button>
               ))}
             </div>
@@ -256,10 +312,11 @@ export default function PayoutsPage(): React.JSX.Element {
             ) : (
               <PayoutOpportunityGroups
                 title="Capital returns"
+                pendingLabel="Needs approval"
                 itemLabel="Payouts"
                 participantLabel="Members"
                 amountLabel="Approved capital"
-                rows={groups.map((group) => ({
+                rows={(groupsReady ? groups : []).map((group) => ({
                   id: group.opportunityId,
                   title: group.title,
                   itemCount: group.payoutCount,
@@ -270,105 +327,146 @@ export default function PayoutsPage(): React.JSX.Element {
                 }))}
                 page={groupPage}
                 totalPages={groupPages}
-                totalItems={groupTotal}
-                loading={loadingGroups}
+                totalItems={groupsReady ? groupTotal : 0}
+                loading={!groupsReady}
                 onPageChange={setGroupPage}
                 onOpen={(row) => {
                   setSelectedOpportunity(row);
+                  setLoadedItemsKey(null);
                   setPage(1);
                 }}
               />
             )}
             {selectedOpportunity ? (
-              <div className="app-surface overflow-x-auto rounded-2xl border">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b bg-muted/30">
-                    <tr>
-                      {[
-                        'Member',
-                        'Opportunity',
-                        'Units',
-                        'Principal',
-                        'Projected return',
-                        'Total payout',
-                        'Status',
-                        'Review',
-                      ].map((label) => (
-                        <th
-                          key={label}
-                          className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
-                        >
-                          {label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {items.map((item) => (
-                      <tr key={item._id}>
-                        <td className="px-4 py-3">
-                          <p className="font-medium">{item.userId.name}</p>
-                          <p className="text-[11px] text-muted-foreground">{item.userId.email}</p>
-                        </td>
-                        <td className="px-4 py-3">{item.opportunityId.title}</td>
-                        <td className="px-4 py-3">{item.ownershipId.units}</td>
-                        <td className="px-4 py-3 tabular-nums">
-                          {money(item.principalMinorUnits)}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums text-brand">
-                          {money(item.returnMinorUnits)}
-                        </td>
-                        <td className="px-4 py-3 font-semibold tabular-nums">
-                          {money(item.actualPayoutMinorUnits ?? item.totalPayoutMinorUnits)}
-                        </td>
-                        <td className="px-4 py-3">{item.status}</td>
-                        <td className="px-4 py-3">
-                          <button
-                            disabled={loadingDetail}
-                            onClick={() => void open(item._id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
-                          >
-                            <MdVisibility /> Review details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {items.length === 0 && (
-                      <tr>
-                        <td colSpan={8} className="p-10 text-center text-muted-foreground">
-                          No payouts match this view.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-                <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
-                  <span>
-                    {totalItems
-                      ? `Showing ${(page - 1) * 20 + 1}–${Math.min(page * 20, totalItems)} of ${totalItems}`
-                      : 'No capital returns'}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span>
-                      Page {page} of {totalPages}
-                    </span>
+              <>
+                {isSuperAdmin && selectedOpportunity.pendingCount > 0 ? (
+                  <div className="flex justify-end">
                     <button
-                      disabled={page <= 1}
-                      onClick={() => setPage((current) => current - 1)}
-                      className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+                      type="button"
+                      onClick={() => setBulkOpportunityId(selectedOpportunity.id)}
+                      className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground"
                     >
-                      <MdChevronLeft />
-                    </button>
-                    <button
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((current) => current + 1)}
-                      className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
-                    >
-                      <MdChevronRight />
+                      Review and return selected capital
                     </button>
                   </div>
+                ) : null}
+                <div className="app-surface overflow-x-auto rounded-2xl border">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b bg-muted/30">
+                      <tr>
+                        {[
+                          'Member',
+                          'Opportunity',
+                          'Units',
+                          'Principal',
+                          'Projected return',
+                          'Total payout',
+                          'Status',
+                          'Review',
+                        ].map((label) => (
+                          <th
+                            key={label}
+                            className="whitespace-nowrap px-4 py-3 font-semibold text-muted-foreground"
+                          >
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {itemsReady &&
+                        items.map((item) => (
+                          <tr key={item._id}>
+                            <td className="px-4 py-3">
+                              <p className="font-medium">{item.userId.name}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {item.userId.email}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3">{item.opportunityId.title}</td>
+                            <td className="px-4 py-3">{item.ownershipId.units}</td>
+                            <td className="px-4 py-3 tabular-nums">
+                              {money(item.principalMinorUnits)}
+                            </td>
+                            <td className="px-4 py-3 tabular-nums text-brand">
+                              {money(item.returnMinorUnits)}
+                            </td>
+                            <td className="px-4 py-3 font-semibold tabular-nums">
+                              {money(item.actualPayoutMinorUnits ?? item.totalPayoutMinorUnits)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={
+                                  item.status === 'PENDING'
+                                    ? 'rounded-full bg-amber-100 px-2 py-1 font-semibold text-amber-800'
+                                    : ''
+                                }
+                              >
+                                {item.status === 'PENDING'
+                                  ? 'Needs approval'
+                                  : item.status === 'PROCESSING'
+                                    ? 'Processing'
+                                    : item.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <button
+                                disabled={loadingDetail}
+                                onClick={() => void open(item._id)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted"
+                              >
+                                <MdVisibility /> Review details
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      {!itemsReady ? (
+                        <tr>
+                          <td colSpan={8} className="p-10 text-center text-muted-foreground">
+                            Loading capital returns…
+                          </td>
+                        </tr>
+                      ) : (
+                        items.length === 0 && (
+                          <tr>
+                            <td colSpan={8} className="p-10 text-center text-muted-foreground">
+                              No payouts match this view.
+                            </td>
+                          </tr>
+                        )
+                      )}
+                    </tbody>
+                  </table>
+                  <div className="flex items-center justify-between border-t p-4 text-xs text-muted-foreground">
+                    <span>
+                      {itemsReady && totalItems
+                        ? `Showing ${(page - 1) * 20 + 1}–${Math.min(page * 20, totalItems)} of ${totalItems}`
+                        : itemsReady
+                          ? 'No capital returns'
+                          : 'Loading…'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span>
+                        Page {page} of {itemsReady ? totalPages : '…'}
+                      </span>
+                      <button
+                        disabled={!itemsReady || page <= 1}
+                        onClick={() => setPage((current) => current - 1)}
+                        className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+                      >
+                        <MdChevronLeft />
+                      </button>
+                      <button
+                        disabled={!itemsReady || page >= totalPages}
+                        onClick={() => setPage((current) => current + 1)}
+                        className="grid size-8 place-items-center rounded-lg border disabled:opacity-40"
+                      >
+                        <MdChevronRight />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </>
             ) : null}
           </>
         )}
@@ -384,9 +482,18 @@ export default function PayoutsPage(): React.JSX.Element {
           updateDetail={setDetail}
           review={review}
           isSuperAdmin={isSuperAdmin}
-          actorId={user?.sub ?? ''}
         />
       )}
+      {bulkOpportunityId ? (
+        <CapitalReturnBulkModal
+          opportunityId={bulkOpportunityId}
+          onClose={() => setBulkOpportunityId(null)}
+          onCompleted={() => {
+            void load();
+            setGroupRefresh((current) => current + 1);
+          }}
+        />
+      ) : null}
     </DashboardShell>
   );
 }
@@ -401,7 +508,6 @@ function ReviewPanel({
   updateDetail,
   review,
   isSuperAdmin,
-  actorId,
 }: {
   detail: PayoutDetail;
   note: string;
@@ -410,9 +516,8 @@ function ReviewPanel({
   reviewAction: 'APPROVED' | 'REJECTED' | null;
   close: () => void;
   updateDetail: (detail: PayoutDetail | undefined) => void;
-  review: (action: 'APPROVED' | 'REJECTED') => Promise<void>;
+  review: (action: 'APPROVED' | 'REJECTED', amountNaira?: number) => Promise<void>;
   isSuperAdmin: boolean;
-  actorId: string;
 }) {
   const { payout, wallet, accruals } = detail;
   const [actualAmount, setActualAmount] = useState(
@@ -421,7 +526,7 @@ function ReviewPanel({
   const reviewable = payout.status === 'PENDING' || payout.status === 'PROCESSING';
   const saveActualAmount = async () => {
     const value = Number(actualAmount);
-    if (!Number.isFinite(value) || value < 0)
+    if (actualAmount.trim() === '' || !Number.isSafeInteger(Math.round(value * 100)) || value < 0)
       return notify.error('Enter a valid capital return amount');
     try {
       const updated = await payoutService.setActualAmount(payout, value);
@@ -577,8 +682,7 @@ function ReviewPanel({
               <div className="mb-4 rounded-xl bg-muted/40 p-4">
                 <label className="text-sm font-semibold">Exact capital amount to return</label>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  This manual amount overrides the calculated principal return and is the amount
-                  credited when approved.
+                  Enter the exact amount. A super admin can approve and credit it directly.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <input
@@ -594,7 +698,7 @@ function ReviewPanel({
                     onClick={() => void saveActualAmount()}
                     className="h-11 rounded-xl border px-4 text-sm font-semibold hover:bg-background"
                   >
-                    Save amount
+                    Save for later
                   </button>
                 </div>
               </div>
@@ -620,10 +724,11 @@ function ReviewPanel({
                   <button
                     disabled={
                       busy ||
-                      !(payout.preparedBy ?? payout.reviewedBy) ||
-                      (payout.preparedBy ?? payout.reviewedBy) === actorId
+                      !Number.isSafeInteger(Math.round(Number(actualAmount) * 100)) ||
+                      actualAmount.trim() === '' ||
+                      Number(actualAmount) < 0
                     }
-                    onClick={() => void review('APPROVED')}
+                    onClick={() => void review('APPROVED', Number(actualAmount))}
                     className="h-11 rounded-xl bg-brand font-semibold text-brand-foreground disabled:opacity-50"
                   >
                     {reviewAction === 'APPROVED' ? (
@@ -635,16 +740,9 @@ function ReviewPanel({
                 </div>
               ) : (
                 <p className="mt-4 text-sm text-muted-foreground">
-                  A super administrator reviews prepared payouts.
+                  A super administrator can approve and credit this return.
                 </p>
               )}
-              {isSuperAdmin &&
-              (!(payout.preparedBy ?? payout.reviewedBy) ||
-                (payout.preparedBy ?? payout.reviewedBy) === actorId) ? (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  A different administrator must save the payout amount before approval.
-                </p>
-              ) : null}
             </Section>
           )}
         </div>

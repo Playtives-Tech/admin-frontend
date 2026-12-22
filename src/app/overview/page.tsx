@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ComponentType } from 'react';
 import { DashboardShell } from '@/components/dashboard/shell';
 import { getAdminOverview, type AdminOverview } from '@/lib/services/member-operations-service';
+import { OverviewMetricModal } from './overview-metric-modal';
 import { notify } from '@/lib/notify';
 import { DateRangeFilter } from '@/components/ui/date-range-filter';
 import { defaultAdminDateRange, dateRangeLabel, type AdminDateRange } from '@/lib/date-range';
@@ -34,8 +35,10 @@ const money = (value: number) =>
   }).format(value / 100);
 
 type Metric = Readonly<{
+  key: string;
   title: string;
   value: string;
+  rawValue: number;
   description: string;
   icon: ComponentType<{ className?: string }>;
   tone?: 'brand' | 'blue' | 'amber' | 'red';
@@ -47,6 +50,7 @@ export default function OverviewPage(): React.JSX.Element {
   const [range, setRange] = useState<AdminDateRange>(defaultAdminDateRange);
   const [maintenance, setMaintenance] = useState<MaintenanceStatus | null>(null);
   const [maintenanceBusy, setMaintenanceBusy] = useState(false);
+  const [selectedMetric, setSelectedMetric] = useState<Metric | null>(null);
 
   useEffect(() => {
     if (range.preset === 'custom' && (!range.from || !range.to)) return;
@@ -84,62 +88,81 @@ export default function OverviewPage(): React.JSX.Element {
 
   const inflowMetrics: Metric[] = [
     {
+      key: 'uninvested',
       title: 'Uninvested user balance',
       value: money(data.uninvestedBalanceMinorUnits ?? 0),
+      rawValue: data.uninvestedBalanceMinorUnits ?? 0,
       description:
         'Combined available wallet balance, including tagged admin credits. Current balances cannot be split by source without tracking how each credit was spent.',
       icon: WalletCards,
       href: '/overview/uninvested-balances',
     },
     {
+      key: 'inflows',
       title: 'Total recorded inflows',
       value: money(data.trackedCapitalInflowsMinorUnits),
+      rawValue: data.trackedCapitalInflowsMinorUnits,
       description: 'Settled wallet deposits plus externally paid ownerships.',
       icon: Layers3,
     },
     {
+      key: 'deposits',
       title: 'Settled wallet deposits',
       value: money(data.depositsMinorUnits),
+      rawValue: data.depositsMinorUnits,
       description: 'Money added through transfers, Paystack, or admin credits.',
       icon: ArrowDownRight,
       tone: 'blue',
     },
     {
+      key: 'transfers',
       title: 'Approved transfer deposits',
       value: money(data.approvedTransferDepositsMinorUnits),
+      rawValue: data.approvedTransferDepositsMinorUnits,
       description: 'Approved bank-transfer deposit requests.',
       icon: ReceiptText,
     },
     {
+      key: 'paystack',
       title: 'Paystack deposits',
       value: money(data.paystackDepositsMinorUnits),
+      rawValue: data.paystackDepositsMinorUnits,
       description: 'Successful wallet payments confirmed through Paystack.',
       icon: CreditCard,
     },
     {
+      key: 'adminDeposits',
       title: 'Admin-added deposits',
       value: money(data.adminAddedDepositsMinorUnits),
+      rawValue: data.adminAddedDepositsMinorUnits,
       description: 'Wallet funds credited directly by an administrator.',
       icon: CircleDollarSign,
       tone: 'amber',
     },
     {
+      key: 'internalAdminCredits',
       title: 'Internal admin credits',
       value: money(data.fakeAdminAddedDepositsMinorUnits),
-      description: 'Tagged credits excluded from genuine recorded inflows; still available in member wallets.',
+      rawValue: data.fakeAdminAddedDepositsMinorUnits,
+      description:
+        'Tagged credits excluded from genuine recorded inflows; still available in member wallets.',
       icon: CircleDollarSign,
       tone: 'amber',
     },
     {
+      key: 'internalExternalCapital',
       title: 'Internal externally paid ownership capital',
       value: money(data.fakeManualOpportunityCapitalMinorUnits),
+      rawValue: data.fakeManualOpportunityCapitalMinorUnits,
       description: 'Tagged assignments excluded from genuine recorded inflows.',
       icon: Banknote,
       tone: 'amber',
     },
     {
+      key: 'externalCapital',
       title: 'Externally paid ownership capital',
       value: money(data.manualOpportunityCapitalMinorUnits),
+      rawValue: data.manualOpportunityCapitalMinorUnits,
       description: 'Ownership payments made outside the member wallet.',
       icon: Banknote,
       tone: 'amber',
@@ -148,35 +171,45 @@ export default function OverviewPage(): React.JSX.Element {
 
   const ownershipMetrics: Metric[] = [
     {
+      key: 'internalInvested',
       title: 'Internal capital invested',
       value: money(data.fakeInvestedMinorUnits),
+      rawValue: data.fakeInvestedMinorUnits,
       description: 'Tagged ownership capital, excluded from genuine invested totals and payouts.',
       icon: WalletCards,
       tone: 'amber',
     },
     {
+      key: 'internalProjected',
       title: 'Internal projected returns',
       value: money(data.fakeExpectedReturnMinorUnits),
+      rawValue: data.fakeExpectedReturnMinorUnits,
       description: 'Illustrative return for tagged ownerships; never credited as a payout.',
       icon: TrendingUp,
       tone: 'amber',
     },
     {
+      key: 'invested',
       title: 'Capital invested',
       value: money(data.investedMinorUnits),
+      rawValue: data.investedMinorUnits,
       description: 'Value of current ownerships. Reversed records are excluded.',
       icon: WalletCards,
     },
     {
+      key: 'projected',
       title: 'Projected returns',
       value: money(data.expectedReturnMinorUnits),
+      rawValue: data.expectedReturnMinorUnits,
       description: 'Estimated returns—not settled or guaranteed earnings.',
       icon: TrendingUp,
       tone: 'blue',
     },
     {
+      key: 'projectedValue',
       title: 'Projected ownership value',
       value: money(projectedOwnershipValue),
+      rawValue: projectedOwnershipValue,
       description: 'Capital invested plus projected returns.',
       icon: Layers3,
       tone: 'amber',
@@ -185,22 +218,28 @@ export default function OverviewPage(): React.JSX.Element {
 
   const operationsMetrics: Metric[] = [
     {
+      key: 'withdrawals',
       title: 'Completed withdrawals',
       value: money(data.withdrawalsMinorUnits),
+      rawValue: data.withdrawalsMinorUnits,
       description: 'Money successfully paid out from member wallets.',
       icon: ArrowUpRight,
       tone: 'red',
     },
     {
+      key: 'netFlow',
       title: 'Net settled wallet flow',
       value: money(netSettledWalletFlow),
+      rawValue: netSettledWalletFlow,
       description: 'Settled deposits minus completed withdrawals.',
       icon: Banknote,
       tone: netSettledWalletFlow < 0 ? 'red' : 'brand',
     },
     {
+      key: 'members',
       title: 'New members',
       value: data.users.toLocaleString(),
+      rawValue: data.users,
       description: 'Member accounts created during this period.',
       icon: UserRoundPlus,
       tone: 'blue',
@@ -252,6 +291,7 @@ export default function OverviewPage(): React.JSX.Element {
           title="Where recorded capital came from"
           description="A breakdown of capital recorded by the platform."
           metrics={inflowMetrics}
+          onOpen={setSelectedMetric}
         />
 
         <MetricSection
@@ -259,6 +299,7 @@ export default function OverviewPage(): React.JSX.Element {
           title="How much capital members put into opportunities"
           description="Current ownership capital and projected returns."
           metrics={ownershipMetrics}
+          onOpen={setSelectedMetric}
         />
 
         <MetricSection
@@ -266,6 +307,7 @@ export default function OverviewPage(): React.JSX.Element {
           title="Money paid out and community growth"
           description="Withdrawals, net wallet flow, and new members."
           metrics={operationsMetrics}
+          onOpen={setSelectedMetric}
         />
 
         <section className="app-surface rounded-2xl border p-5 sm:p-6">
@@ -311,6 +353,14 @@ export default function OverviewPage(): React.JSX.Element {
             </div>
           </div>
         </section>
+        {selectedMetric ? (
+          <OverviewMetricModal
+            key={`${selectedMetric.key}:${range.preset}:${range.from}:${range.to}`}
+            metric={selectedMetric}
+            range={range}
+            onClose={() => setSelectedMetric(null)}
+          />
+        ) : null}
       </div>
     </DashboardShell>
   );
@@ -321,7 +371,14 @@ function MetricSection({
   title,
   description,
   metrics,
-}: Readonly<{ eyebrow: string; title: string; description: string; metrics: Metric[] }>) {
+  onOpen,
+}: Readonly<{
+  eyebrow: string;
+  title: string;
+  description: string;
+  metrics: Metric[];
+  onOpen: (metric: Metric) => void;
+}>) {
   return (
     <section>
       <div className="mb-3">
@@ -331,14 +388,14 @@ function MetricSection({
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {metrics.map((metric) => (
-          <MetricCard key={metric.title} metric={metric} />
+          <MetricCard key={metric.title} metric={metric} onOpen={() => onOpen(metric)} />
         ))}
       </div>
     </section>
   );
 }
 
-function MetricCard({ metric }: Readonly<{ metric: Metric }>) {
+function MetricCard({ metric, onOpen }: Readonly<{ metric: Metric; onOpen: () => void }>) {
   const [showInfo, setShowInfo] = useState(false);
   const Icon = metric.icon;
   const toneClass = {
@@ -348,8 +405,7 @@ function MetricCard({ metric }: Readonly<{ metric: Metric }>) {
     red: 'bg-red-500/10 text-red-700 dark:text-red-300',
   }[metric.tone ?? 'brand'];
   return (
-    <article className={`app-surface relative rounded-2xl border p-4 ${metric.href ? 'group transition hover:border-brand/40 hover:shadow-sm' : ''}`}>
-      {metric.href ? <Link href={metric.href} className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"><span className="sr-only">View {metric.title}</span></Link> : null}
+    <article className="app-surface relative rounded-2xl border p-4 transition hover:border-brand/40 hover:shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-1.5">
@@ -378,10 +434,20 @@ function MetricCard({ metric }: Readonly<{ metric: Metric }>) {
           {metric.description}
         </div>
       ) : null}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-[11px] font-semibold text-brand transition hover:bg-brand/10"
+      >
+        View breakdown <ArrowRight className="size-3.5" />
+      </button>
       {metric.href ? (
-        <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-[11px] font-semibold text-brand transition group-hover:bg-brand/10">
+        <Link
+          href={metric.href}
+          className="ml-2 inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-semibold"
+        >
           View balances <ArrowRight className="size-3.5" />
-        </div>
+        </Link>
       ) : null}
     </article>
   );

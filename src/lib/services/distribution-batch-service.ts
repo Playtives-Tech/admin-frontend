@@ -6,7 +6,21 @@ export type DistributionBatchStatus =
 
 export type DistributionBatch = Readonly<{
   _id: string;
-  opportunityId: Readonly<{ _id: string; title: string; returnSchedule: string }>;
+  opportunityId: Readonly<{
+    _id: string;
+    title: string;
+    returnSchedule: string;
+    projectedReturnRatePercent?: number | null;
+    equivalentProjectedPercentage?: number | null;
+    equivalentProjectedMinimumPercentage?: number | null;
+    equivalentProjectedMaximumPercentage?: number | null;
+    durationMonths?: number | null;
+    durationValue?: number | null;
+    durationUnit?: string | null;
+    offerClosesAt?: string | null;
+    fundingDeadlineAt?: string | null;
+    profitDeductionPercent?: number | null;
+  }>;
   scheduledFor: string;
   cycleNumber: number;
   status: DistributionBatchStatus;

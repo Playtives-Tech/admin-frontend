@@ -14,6 +14,10 @@ import {
   MdCheckCircle,
   MdCloudUpload,
   MdRadioButtonUnchecked,
+  MdPersonOutline,
+  MdReceiptLong,
+  MdAccountBalanceWallet,
+  MdPieChartOutline,
 } from 'react-icons/md';
 import { DashboardShell } from '@/components/dashboard/shell';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -424,14 +428,16 @@ export default function MemberDetailPage(): React.JSX.Element {
         ) : (
           <>
             <nav aria-label="Member sections" className="sticky top-16 z-20 flex gap-2 overflow-x-auto rounded-xl border bg-background/95 p-2 shadow-sm backdrop-blur">
-              {[
-                ['account', 'Account'],
-                ['activity', 'Transactions'],
-                ['wallet-actions', 'Wallet actions'],
-                ['assignment', 'Assign ownership'],
-                ['ownerships', 'Ownerships'],
-              ].filter(([key]) => isSuperAdmin || (key !== 'wallet-actions' && key !== 'assignment')).map(([key, label]) => (
-                <button key={key} type="button" aria-current={activeSection === key ? 'page' : undefined} onClick={() => { setActiveSection(key); window.scrollTo({ top: 0 }); }} className={`shrink-0 rounded-lg px-4 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ${activeSection === key ? 'bg-brand text-white' : 'text-muted-foreground hover:bg-brand/10 hover:text-brand'}`}>{label}</button>
+              {([
+                ['account', 'Account', MdPersonOutline],
+                ['activity', 'Transactions', MdReceiptLong],
+                ['wallet-actions', 'Wallet actions', MdAccountBalanceWallet],
+                ['assignment', 'Assign ownership', MdAddBusiness],
+                ['ownerships', 'Ownerships', MdPieChartOutline],
+              ] as const).filter(([key]) => isSuperAdmin || (key !== 'wallet-actions' && key !== 'assignment')).map(([key, label, Icon]) => (
+                <button key={key} type="button" aria-current={activeSection === key ? 'page' : undefined} onClick={() => { setActiveSection(key); window.scrollTo({ top: 0 }); }} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ${activeSection === key ? 'bg-brand text-white' : 'text-muted-foreground hover:bg-brand/10 hover:text-brand'}`}>
+                  <Icon aria-hidden="true" className="size-4" />{label}
+                </button>
               ))}
             </nav>
 

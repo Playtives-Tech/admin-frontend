@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, Layers3, LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -109,18 +110,14 @@ export function DashboardSidebar({
               desktopCollapsed && 'lg:flex-col',
             )}
           >
-            <span
-              className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#102c22] text-white shadow-sm"
-              aria-hidden="true"
-            >
-              <Layers3 className="size-5" />
-            </span>
-            <span className={cn('min-w-0', desktopCollapsed && 'lg:hidden')}>
-              <span className="block truncate text-sm font-semibold text-foreground">
-                Playtives
-              </span>
-              <span className="block text-[11px] text-muted-foreground">Admin workspace</span>
-            </span>
+            <Image
+              src={desktopCollapsed ? '/playtives-logo-mark.png' : '/playtives-logo-dark.png'}
+              alt="Playtives"
+              width={desktopCollapsed ? 32 : 140}
+              height={desktopCollapsed ? 37 : 34}
+              className={desktopCollapsed ? 'h-9 w-8 object-contain' : 'h-9 w-auto object-contain'}
+            />
+            <span className={cn('text-[11px] text-muted-foreground', desktopCollapsed && 'lg:hidden')}>Admin</span>
           </Link>
           <button
             type="button"
