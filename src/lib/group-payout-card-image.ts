@@ -6,7 +6,7 @@ const muted = '#6a7d70';
 
 export async function createGroupPayoutImage(card: GroupPayoutCard): Promise<Blob> {
   const [logo, font] = await Promise.all([
-    fetchDataUrl('/playtives-logo-mark.png').catch(() => null),
+    fetchDataUrl('/playtives-logo-dark.png').catch(() => null),
     fetchDataUrl('/Geist-latin.woff2').catch(() => null),
   ]);
   const svg = groupPayoutSvg(card, logo, font);
@@ -129,7 +129,7 @@ export function groupPayoutSvg(
     <text x="540" y="840" text-anchor="middle" font-size="25" fill="#28674c">One co-funding and co-ownership at a time,</text><text x="540" y="874" text-anchor="middle" font-size="25" font-weight="700" fill="#28674c">we build wealth together.</text>
     ${metrics}
     <text x="540" y="1144" text-anchor="middle" font-size="17" letter-spacing="3" fill="${muted}">${escape(date(card.cycleStartedAt).toUpperCase())} → ${escape(date(card.cycleEndedAt).toUpperCase())} · PROFIT CYCLE</text>
-    ${logo ? `<image href="${logo}" x="427" y="1181" width="43" height="52"/>` : ''}<text x="477" y="1223" font-size="36" font-weight="700" fill="${dark}">Playtives</text><text x="540" y="1270" text-anchor="middle" font-size="18" fill="${muted}">playtives.com</text>
+    ${logo ? `<image href="${logo}" x="425" y="1181" width="230" height="55"/>` : `<text x="540" y="1223" text-anchor="middle" font-size="36" font-weight="700" fill="${dark}">Playtives</text>`}<text x="540" y="1270" text-anchor="middle" font-size="18" fill="${muted}">playtives.com</text>
   </svg>`;
 }
 

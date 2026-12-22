@@ -100,9 +100,8 @@ export default function LoginPage(): React.JSX.Element {
       <div className="w-full max-w-sm">
         {/* Logo / wordmark */}
         <div className="mb-10 text-center">
-          <span className="inline-flex items-center gap-2">
-            <span className="font-sans text-2xl font-semibold tracking-tight">Playtives Admin</span>
-          </span>
+          <Image src="/playtives-logo-dark.png" alt="Playtives" width={208} height={50} className="mx-auto h-12 w-auto object-contain" />
+          <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-brand">Admin workspace</p>
           <p className="text-sm text-muted-foreground">
             {completed
               ? 'Keep your recovery codes safe'
