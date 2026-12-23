@@ -325,7 +325,7 @@ export function BlogArticlePreview({
             {post.excerpt || 'Your article introduction will appear here.'}
           </p>
           <div className={styles.byline}>
-            <span>{'Playtives'}</span>
+            <span>{post.authorName?.trim() || 'Playtives'}</span>
             <span aria-hidden="true">·</span>
             <span>{articleDate(post.publishedAt)}</span>
             <span aria-hidden="true">·</span>

@@ -23,6 +23,7 @@ export type BlogPage = { items: BlogPost[]; page: number; totalPages: number; to
 export type BlogPayload = Pick<
   BlogPost,
   | 'title'
+  | 'authorName'
   | 'excerpt'
   | 'content'
   | 'category'
