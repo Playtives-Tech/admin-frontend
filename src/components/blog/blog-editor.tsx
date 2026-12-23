@@ -16,6 +16,7 @@ import { RichMarkdownEditor } from './rich-markdown-editor';
 
 const empty: BlogPayload = {
   title: '',
+  authorName: '',
   excerpt: '',
   content: '',
   category: 'General',
@@ -87,6 +88,7 @@ export function BlogEditor({ id }: Readonly<{ id?: string }>): React.JSX.Element
           if (!active) return;
           setPost({
             title: value.title,
+            authorName: value.authorName ?? '',
             excerpt: value.excerpt,
             content: value.content,
             category: value.category,
@@ -293,6 +295,16 @@ export function BlogEditor({ id }: Readonly<{ id?: string }>): React.JSX.Element
               placeholder="Short summary for article cards and search"
               className="mt-4 h-20 w-full resize-none rounded-xl border p-3 text-sm"
             />
+            <label className="mt-4 grid gap-1 text-sm font-semibold">
+              Author name
+              <input
+                value={post.authorName ?? ''}
+                onChange={(event) => update('authorName', event.target.value)}
+                placeholder="Name shown on the public article"
+                maxLength={100}
+                className="h-11 rounded-xl border px-3 font-normal"
+              />
+            </label>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-semibold">
                 Category
@@ -385,7 +397,7 @@ export function BlogEditor({ id }: Readonly<{ id?: string }>): React.JSX.Element
                 <span className="text-xs text-muted-foreground">Live · matches article layout</span>
               </div>
               <BlogArticlePreview
-                post={{ ...post, authorName, publishedAt }}
+                post={{ ...post, authorName: post.authorName?.trim() || authorName, publishedAt }}
                 relatedPosts={publishedPosts
                   .filter(
                     (item) =>

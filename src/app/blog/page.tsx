@@ -42,6 +42,7 @@ export default function BlogPage(): React.JSX.Element {
                   <span className="text-xs text-muted-foreground">{post.viewCount} views</span>
                 </div>
                 <h3 className="mt-4 line-clamp-2 text-lg font-semibold">{post.title}</h3>
+                <p className="mt-1 text-xs text-brand">By {post.authorName?.trim() || 'Playtives'}</p>
                 <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{post.excerpt}</p>
                 <p className="mt-5 text-xs text-muted-foreground">
                   {post.likeCount} likes · {post.commentCount} comments
