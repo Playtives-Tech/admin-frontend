@@ -104,11 +104,19 @@ export default function LoginPage(): React.JSX.Element {
 
   return (
     <main className="app-background flex min-h-dvh items-center justify-center px-4">
-      <div className="w-full max-w-sm">
+      <div className="w-full min-w-0 max-w-sm">
         {/* Logo / wordmark */}
         <div className="mb-10 text-center">
-          <Image src="/playtives-logo-dark.png" alt="Playtives" width={208} height={50} className="mx-auto h-12 w-auto object-contain" />
-          <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-brand">Admin workspace</p>
+          <Image
+            src="/playtives-logo-dark.png"
+            alt="Playtives"
+            width={208}
+            height={50}
+            className="mx-auto h-12 w-auto object-contain"
+          />
+          <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-brand">
+            Admin workspace
+          </p>
           <p className="text-sm text-muted-foreground">
             {completed
               ? 'Keep your recovery codes safe'
@@ -119,7 +127,7 @@ export default function LoginPage(): React.JSX.Element {
         </div>
 
         {/* Card */}
-        <div className="app-surface rounded-2xl border px-8 py-8 shadow-sm">
+        <div className="app-surface min-w-0 rounded-2xl border px-8 py-8 shadow-sm">
           {completed ? (
             <div className="grid gap-5">
               <h1 className="text-lg font-semibold">Save your recovery codes</h1>
@@ -141,7 +149,7 @@ export default function LoginPage(): React.JSX.Element {
               </button>
             </div>
           ) : challenge ? (
-            <form onSubmit={handleMfa} className="grid gap-5">
+            <form onSubmit={handleMfa} className="grid min-w-0 gap-5">
               <h1 className="text-lg font-semibold">
                 {setup
                   ? 'Set up your authenticator'
@@ -179,7 +187,7 @@ export default function LoginPage(): React.JSX.Element {
                   {error}
                 </div>
               )}
-              <div className="grid gap-1.5">
+              <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="mfa-code" className="text-sm font-medium">
                   {useRecovery ? 'Recovery code' : 'Six-digit code'}
                 </label>
@@ -201,7 +209,7 @@ export default function LoginPage(): React.JSX.Element {
                         : event.target.value.replace(/\D/g, '').slice(0, 6),
                     )
                   }
-                  className="rounded-xl border bg-muted px-4 py-2.5 text-center font-mono text-lg tracking-[.3em] outline-none focus:border-brand/50 focus:ring-2 focus:ring-brand/25"
+                  className="box-border w-full min-w-0 rounded-xl border bg-muted px-4 py-2.5 text-center font-mono text-lg tracking-[.3em] outline-none focus:border-brand/50 focus:ring-2 focus:ring-brand/25"
                   required
                 />
               </div>
@@ -239,7 +247,7 @@ export default function LoginPage(): React.JSX.Element {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSubmit} noValidate className="grid gap-5">
+            <form onSubmit={handleSubmit} noValidate className="grid min-w-0 gap-5">
               {/* Error banner */}
               {error && (
                 <div
@@ -251,7 +259,7 @@ export default function LoginPage(): React.JSX.Element {
               )}
 
               {/* Email */}
-              <div className="grid gap-1.5">
+              <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="email" className="text-sm font-medium">
                   Email address
                 </label>
@@ -264,7 +272,7 @@ export default function LoginPage(): React.JSX.Element {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@playtives.com"
                   className={cn(
-                    'rounded-xl border bg-muted px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground',
+                    'box-border w-full min-w-0 rounded-xl border bg-muted px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground',
                     'outline-none ring-offset-background transition',
                     'focus:border-brand/50 focus:ring-2 focus:ring-brand/25',
                   )}
@@ -272,7 +280,7 @@ export default function LoginPage(): React.JSX.Element {
               </div>
 
               {/* Password */}
-              <div className="grid gap-1.5">
+              <div className="grid min-w-0 gap-1.5">
                 <label htmlFor="password" className="text-sm font-medium">
                   Password
                 </label>
@@ -285,7 +293,7 @@ export default function LoginPage(): React.JSX.Element {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className={cn(
-                    'rounded-xl border bg-muted px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground',
+                    'box-border w-full min-w-0 rounded-xl border bg-muted px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground',
                     'outline-none ring-offset-background transition',
                     'focus:border-brand/50 focus:ring-2 focus:ring-brand/25',
                   )}

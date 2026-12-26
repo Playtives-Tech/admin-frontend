@@ -35,6 +35,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
   const { user } = useAuth();
   const isSuperAdmin = user?.roles.includes('SUPER_ADMIN') ?? false;
   const [items, setItems] = useState<AdminAcquisition[]>([]);
+  const [activeOwnerCount, setActiveOwnerCount] = useState<number | null>(null);
   const [memberSearch, setMemberSearch] = useState('');
   const [opportunityId, setOpportunityId] = useState('all');
   const [status, setStatus] = useState<'all' | AdminAcquisition['status']>('all');
@@ -57,6 +58,20 @@ export default function AcquisitionsPage(): React.JSX.Element {
         notify.error(error instanceof Error ? error.message : 'Could not load ownerships'),
       );
   }, [range]);
+
+  useEffect(() => {
+    void acquisitionService
+      .stats()
+      .then((result) => setActiveOwnerCount(result.activeOwnerCount))
+      .catch(() => setActiveOwnerCount(null));
+  }, []);
+
+  const refreshActiveOwnerCount = (): void => {
+    void acquisitionService
+      .stats()
+      .then((result) => setActiveOwnerCount(result.activeOwnerCount))
+      .catch(() => setActiveOwnerCount(null));
+  };
 
   const opportunities = useMemo(
     () =>
@@ -128,6 +143,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
     try {
       const updated = await acquisitionService.reverse(selected._id, reason.trim(), walletAction);
       setItems((current) => current.map((item) => (item._id === updated._id ? updated : item)));
+      refreshActiveOwnerCount();
       setSelected(null);
       setReason('');
       setWalletAction(null);
@@ -155,6 +171,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
     try {
       const result = await acquisitionService.closeInternalAfterSettlement(opportunityId);
       setItems(await acquisitionService.list(range));
+      refreshActiveOwnerCount();
       notify.success(
         `${result.reversed} internal ownership${result.reversed === 1 ? '' : 's'} reversed without wallet credit. ${result.skippedWalletDebits} with wallet debits and ${result.skippedOther} other records skipped.`,
       );
@@ -186,6 +203,7 @@ export default function AcquisitionsPage(): React.JSX.Element {
     try {
       await acquisitionService.reclassify(item._id, { isInternal, reason });
       setItems(await acquisitionService.list(range));
+      refreshActiveOwnerCount();
       notify.success('Ownership classification updated');
     } catch (error) {
       notify.error(
@@ -318,6 +336,10 @@ export default function AcquisitionsPage(): React.JSX.Element {
         ) : null}
 
         <section className="grid gap-3 sm:grid-cols-3">
+          <Metric
+            label="Active co-funders / co-owners"
+            value={activeOwnerCount === null ? '—' : String(activeOwnerCount)}
+          />
           <Metric label="Ownerships" value={String(currentOwnershipCount)} />
           <Metric label="Amount invested" value={money(activeAmount)} />
           <Metric label="Fixed projected returns" value={money(totalExpected)} />
