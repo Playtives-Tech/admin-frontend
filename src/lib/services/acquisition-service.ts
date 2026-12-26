@@ -58,6 +58,7 @@ export type AdminAcquisition = Readonly<{
   reversalBlockedReason?: string | null;
 }>;
 export type AcquisitionStats = Readonly<{
+  activeOwnerCount: number;
   totalAcquisitions: number;
   activeAcquisitions: number;
   totalUnits: number;
